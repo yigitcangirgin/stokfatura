@@ -45,5 +45,28 @@ public static class TestData
         return (await res.Content.ReadFromJsonAsync<PartyDto>(ApiFactory.Json))!;
     }
 
+    public static string NewVkn()
+    {
+        var d = Guid.NewGuid().ToByteArray().Take(9).Select(b => b % 10).ToArray();
+        var sum = 0;
+        for (var i = 0; i < 9; i++)
+        {
+            var v = (d[i] + 9 - i) % 10;
+            var p = v * (1 << (9 - i)) % 9;
+            if (v != 0 && p == 0)
+            {
+                p = 9;
+            }
+            sum += p;
+        }
+        return string.Concat(d) + (10 - sum % 10) % 10;
+    }
+
+    public static Task<PartyDto> CreateSupplierAsync(HttpClient client, string title = "Ege Kırtasiye Ltd. Şti.")
+        => CreatePartyAsync(client, "/api/suppliers", NewVkn(), title);
+
+    public static Task<PartyDto> CreateCustomerAsync(HttpClient client, string title = "Manisa Ofis A.Ş.")
+        => CreatePartyAsync(client, "/api/customers", NewVkn(), title);
+
     public record StockRow(int ProductId, string Sku, decimal Quantity, decimal CriticalStockLevel, bool IsCritical);
 }

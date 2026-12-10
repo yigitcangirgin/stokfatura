@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using StokFatura.Api.Features.Parties;
 using StokFatura.Api.Features.Products;
+using StokFatura.Api.Features.Purchasing;
 using StokFatura.Api.Features.Stock;
 using StokFatura.Api.Features.Users;
 
@@ -14,6 +15,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<StockBalance> StockBalances => Set<StockBalance>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -54,6 +56,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Reason).HasMaxLength(200);
             e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId);
             e.HasIndex(x => new { x.ProductId, x.Id });
+        });
+        b.Entity<PurchaseOrder>(e =>
+        {
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Total).HasPrecision(18, 2);
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.PurchaseOrderId);
+            e.HasIndex(x => x.Status);
+        });
+        b.Entity<PurchaseOrderLine>(e =>
+        {
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.UnitCost).HasPrecision(18, 2);
+            e.Property(x => x.ReceivedQuantity).HasPrecision(18, 3);
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("CK_PurchaseOrderLines_Received", "[ReceivedQuantity] >= 0 AND [ReceivedQuantity] <= [Quantity]"));
         });
         ConfigureParty<Supplier>(b);
         ConfigureParty<Customer>(b);

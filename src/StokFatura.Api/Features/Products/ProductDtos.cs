@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using StokFatura.Api.Common;
 
 namespace StokFatura.Api.Features.Products;
 
@@ -7,8 +8,8 @@ public record SaveProductRequest(
     [Required, MaxLength(200)] string Name,
     Unit Unit,
     [AllowedValues(1, 10, 20)] int VatRate,
-    [Range(typeof(decimal), "0", "999999999")] decimal SalesPrice,
-    [Range(typeof(decimal), "0", "999999999")] decimal CriticalStockLevel);
+    [DecimalRange("0", "999999999")] decimal SalesPrice,
+    [DecimalRange("0", "999999999")] decimal CriticalStockLevel);
 
 public record ProductDto(
     int Id, string Sku, string Name, Unit Unit, int VatRate,

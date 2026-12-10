@@ -7,6 +7,7 @@ using Microsoft.IdentityModel.Tokens;
 using StokFatura.Api.Common;
 using StokFatura.Api.Data;
 using StokFatura.Api.Features.Auth;
+using StokFatura.Api.Features.Purchasing;
 using StokFatura.Api.Features.Stock;
 using StokFatura.Api.Features.Users;
 
@@ -26,6 +27,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<StockService>();
+builder.Services.AddScoped<PurchaseService>();
+builder.Services.Configure<PurchasingOptions>(builder.Configuration.GetSection("Purchasing"));
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
