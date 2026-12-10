@@ -42,4 +42,19 @@ public class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
     }
+
+    [Fact]
+    public async Task Token_of_deactivated_user_stops_working()
+    {
+        var admin = await factory.AdminClientAsync();
+        var create = await admin.PostAsJsonAsync("/api/users",
+            new { email = "token-holder@example.com", fullName = "Token Holder", password = "Passw0rd!", roles = new[] { Role.Purchasing } });
+        var user = await create.Content.ReadFromJsonAsync<UserDto>(ApiFactory.Json);
+        var holder = await factory.LoginAsync("token-holder@example.com", "Passw0rd!");
+        Assert.Equal(HttpStatusCode.OK, (await holder.GetAsync("/api/products")).StatusCode);
+
+        (await admin.PostAsync($"/api/users/{user!.Id}/deactivate", null)).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await holder.GetAsync("/api/products")).StatusCode);
+    }
 }

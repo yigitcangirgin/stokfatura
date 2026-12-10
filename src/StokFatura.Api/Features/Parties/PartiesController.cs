@@ -11,8 +11,6 @@ namespace StokFatura.Api.Features.Parties;
 [Authorize]
 public abstract class PartiesController<T>(AppDbContext db) : ControllerBase where T : class, IParty, new()
 {
-    protected abstract Role[] WriteRoles { get; }
-
     private string Name => typeof(T).Name;
 
     [HttpGet]
@@ -31,12 +29,9 @@ public abstract class PartiesController<T>(AppDbContext db) : ControllerBase whe
     public async Task<PartyDto> Get(int id) => PartyDto.From(await Find(id));
 
     [HttpPost]
+    [RequireWriteRole]
     public async Task<ActionResult<PartyDto>> Create(SavePartyRequest request)
     {
-        if (!CanWrite())
-        {
-            return Forbid();
-        }
         var party = new T();
         await Apply(party, request);
         db.Set<T>().Add(party);
@@ -45,12 +40,9 @@ public abstract class PartiesController<T>(AppDbContext db) : ControllerBase whe
     }
 
     [HttpPut("{id:int}")]
+    [RequireWriteRole]
     public async Task<ActionResult<PartyDto>> Update(int id, SavePartyRequest request)
     {
-        if (!CanWrite())
-        {
-            return Forbid();
-        }
         var party = await Find(id);
         await Apply(party, request);
         await db.SaveChangesAsync();
@@ -58,19 +50,20 @@ public abstract class PartiesController<T>(AppDbContext db) : ControllerBase whe
     }
 
     [HttpPost("{id:int}/deactivate")]
-    public async Task<IActionResult> Deactivate(int id)
+    [RequireWriteRole]
+    public Task<IActionResult> Deactivate(int id) => SetActive(id, false);
+
+    [HttpPost("{id:int}/activate")]
+    [RequireWriteRole]
+    public Task<IActionResult> Activate(int id) => SetActive(id, true);
+
+    private async Task<IActionResult> SetActive(int id, bool active)
     {
-        if (!CanWrite())
-        {
-            return Forbid();
-        }
         var party = await Find(id);
-        party.IsActive = false;
+        party.IsActive = active;
         await db.SaveChangesAsync();
         return NoContent();
     }
-
-    private bool CanWrite() => WriteRoles.Any(r => User.IsInRole(r.ToString()));
 
     private async Task<T> Find(int id) =>
         await db.Set<T>().FindAsync(id) ?? throw new NotFoundException($"{Name} {id} was not found.");
@@ -90,13 +83,9 @@ public abstract class PartiesController<T>(AppDbContext db) : ControllerBase whe
 }
 
 [Route("api/suppliers")]
-public class SuppliersController(AppDbContext db) : PartiesController<Supplier>(db)
-{
-    protected override Role[] WriteRoles => [Role.Admin, Role.Purchasing];
-}
+[WriteRoles(Role.Admin, Role.Purchasing)]
+public class SuppliersController(AppDbContext db) : PartiesController<Supplier>(db);
 
 [Route("api/customers")]
-public class CustomersController(AppDbContext db) : PartiesController<Customer>(db)
-{
-    protected override Role[] WriteRoles => [Role.Admin, Role.Sales];
-}
+[WriteRoles(Role.Admin, Role.Sales)]
+public class CustomersController(AppDbContext db) : PartiesController<Customer>(db);

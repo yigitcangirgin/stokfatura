@@ -18,7 +18,7 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(o => o.AddDocumentTransformer<BearerSecurityTransformer>());
 builder.Services.AddHealthChecks();
 
 builder.Services.AddSingleton(TimeProvider.System);
@@ -40,6 +40,19 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             RoleClaimType = "role",
             NameClaimType = "sub"
         };
+        o.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var active = int.TryParse(context.Principal?.FindFirst("sub")?.Value, out var userId)
+                    && await db.Users.AnyAsync(u => u.Id == userId && u.IsActive);
+                if (!active)
+                {
+                    context.Fail("User is no longer active.");
+                }
+            }
+        };
     });
 builder.Services.AddAuthorization();
 
@@ -48,9 +61,9 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
+app.MapOpenApi();
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "StokFatura"));
 }
 

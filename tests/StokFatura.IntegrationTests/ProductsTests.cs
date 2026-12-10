@@ -56,19 +56,24 @@ public class ProductsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
     }
 
-    [Fact]
-    public async Task Negative_price_returns_400()
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(-0.01)]
+    [InlineData(-0.5)]
+    public async Task Negative_price_returns_400(decimal price)
     {
         var client = await factory.ClientAsAsync(Role.Purchasing);
-        var res = await client.PostAsJsonAsync("/api/products", NewProduct("NEG-1", price: -1m));
+        var res = await client.PostAsJsonAsync("/api/products", NewProduct("NEG-1", price: price));
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
     }
 
-    [Fact]
-    public async Task Negative_critical_stock_returns_400()
+    [Theory]
+    [InlineData(-5)]
+    [InlineData(-0.01)]
+    public async Task Negative_critical_stock_returns_400(decimal critical)
     {
         var client = await factory.ClientAsAsync(Role.Purchasing);
-        var res = await client.PostAsJsonAsync("/api/products", NewProduct("NEG-2", critical: -5m));
+        var res = await client.PostAsJsonAsync("/api/products", NewProduct("NEG-2", critical: critical));
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
     }
 
@@ -142,6 +147,21 @@ public class ProductsTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var got = await client.GetFromJsonAsync<ProductDto>($"/api/products/{created.Id}", ApiFactory.Json);
         Assert.False(got!.IsActive);
+    }
+
+    [Fact]
+    public async Task Activate_restores_product()
+    {
+        var client = await factory.ClientAsAsync(Role.Purchasing);
+        var created = await (await client.PostAsJsonAsync("/api/products", NewProduct("ACT-1")))
+            .Content.ReadFromJsonAsync<ProductDto>(ApiFactory.Json);
+        (await client.PostAsync($"/api/products/{created!.Id}/deactivate", null)).EnsureSuccessStatusCode();
+
+        var res = await client.PostAsync($"/api/products/{created.Id}/activate", null);
+
+        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+        var got = await client.GetFromJsonAsync<ProductDto>($"/api/products/{created.Id}", ApiFactory.Json);
+        Assert.True(got!.IsActive);
     }
 
     [Fact]

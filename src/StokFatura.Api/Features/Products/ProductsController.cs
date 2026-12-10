@@ -51,10 +51,16 @@ public class ProductsController(AppDbContext db) : ControllerBase
 
     [HttpPost("{id:int}/deactivate")]
     [Authorize(Roles = Writers)]
-    public async Task<IActionResult> Deactivate(int id)
+    public Task<IActionResult> Deactivate(int id) => SetActive(id, false);
+
+    [HttpPost("{id:int}/activate")]
+    [Authorize(Roles = Writers)]
+    public Task<IActionResult> Activate(int id) => SetActive(id, true);
+
+    private async Task<IActionResult> SetActive(int id, bool active)
     {
         var product = await Find(id);
-        product.IsActive = false;
+        product.IsActive = active;
         await db.SaveChangesAsync();
         return NoContent();
     }

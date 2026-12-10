@@ -80,6 +80,29 @@ public class PartiesTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Wrong_role_gets_403_before_validation()
+    {
+        var client = await factory.ClientAsAsync(Role.Sales);
+        var res = await client.PostAsJsonAsync("/api/suppliers", new { title = "" });
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Wrong_role_cannot_update_or_deactivate_supplier()
+    {
+        var purchasing = await factory.ClientAsAsync(Role.Purchasing);
+        var created = await (await purchasing.PostAsJsonAsync("/api/suppliers", NewParty("3333333339", "Korunan Firma")))
+            .Content.ReadFromJsonAsync<PartyDto>(ApiFactory.Json);
+        var sales = await factory.ClientAsAsync(Role.Sales);
+
+        var put = await sales.PutAsJsonAsync($"/api/suppliers/{created!.Id}", NewParty("3333333339", "Ele Geçirilmiş"));
+        var deactivate = await sales.PostAsync($"/api/suppliers/{created.Id}/deactivate", null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, put.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, deactivate.StatusCode);
+    }
+
+    [Fact]
     public async Task Any_role_can_list_customers()
     {
         var sales = await factory.ClientAsAsync(Role.Sales);
@@ -105,5 +128,9 @@ public class PartiesTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var got = await client.GetFromJsonAsync<PartyDto>($"/api/suppliers/{created.Id}", ApiFactory.Json);
         Assert.Equal("Yeni Unvan A.Ş.", got!.Title);
         Assert.False(got.IsActive);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync($"/api/suppliers/{created.Id}/activate", null)).StatusCode);
+        var reactivated = await client.GetFromJsonAsync<PartyDto>($"/api/suppliers/{created.Id}", ApiFactory.Json);
+        Assert.True(reactivated!.IsActive);
     }
 }

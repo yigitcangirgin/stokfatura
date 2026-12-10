@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using StokFatura.Api.Common;
 using StokFatura.Api.Data;
 
 namespace StokFatura.Api.Features.Users;
@@ -22,7 +23,7 @@ public class UsersController(AppDbContext db, IPasswordHasher<User> hasher) : Co
         var email = UserEmail.Normalize(request.Email);
         if (await db.Users.AnyAsync(u => u.Email == email))
         {
-            return Problem(statusCode: StatusCodes.Status409Conflict, title: "Email is already in use.");
+            throw new ConflictException("Email is already in use.");
         }
 
         var user = new User
@@ -41,12 +42,20 @@ public class UsersController(AppDbContext db, IPasswordHasher<User> hasher) : Co
     [HttpPost("{id:int}/deactivate")]
     public async Task<IActionResult> Deactivate(int id)
     {
-        var user = await db.Users.FindAsync(id);
-        if (user is null)
+        if (User.FindFirst("sub")?.Value == id.ToString())
         {
-            return NotFound();
+            throw new ConflictException("You cannot deactivate your own account.");
         }
-        user.IsActive = false;
+        return await SetActive(id, false);
+    }
+
+    [HttpPost("{id:int}/activate")]
+    public Task<IActionResult> Activate(int id) => SetActive(id, true);
+
+    private async Task<IActionResult> SetActive(int id, bool active)
+    {
+        var user = await db.Users.FindAsync(id) ?? throw new NotFoundException($"User {id} was not found.");
+        user.IsActive = active;
         await db.SaveChangesAsync();
         return NoContent();
     }

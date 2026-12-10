@@ -51,4 +51,30 @@ public class UsersTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Contains(ApiFactory.AdminEmail, json);
         Assert.DoesNotContain("password", json, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public async Task Admin_cannot_deactivate_self()
+    {
+        var admin = await factory.AdminClientAsync();
+        var users = await admin.GetFromJsonAsync<UserDto[]>("/api/users", ApiFactory.Json);
+        var me = users!.Single(x => x.Email == ApiFactory.AdminEmail);
+
+        var res = await admin.PostAsync($"/api/users/{me.Id}/deactivate", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reactivated_user_can_login_again()
+    {
+        var admin = await factory.AdminClientAsync();
+        var created = await (await admin.PostAsJsonAsync("/api/users", NewUser("returning@example.com")))
+            .Content.ReadFromJsonAsync<UserDto>(ApiFactory.Json);
+        (await admin.PostAsync($"/api/users/{created!.Id}/deactivate", null)).EnsureSuccessStatusCode();
+
+        var res = await admin.PostAsync($"/api/users/{created.Id}/activate", null);
+
+        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+        await factory.LoginAsync("returning@example.com", "Passw0rd!");
+    }
 }
