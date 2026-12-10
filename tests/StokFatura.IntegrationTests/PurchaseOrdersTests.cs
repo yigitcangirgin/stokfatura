@@ -139,6 +139,7 @@ public class PurchaseOrdersTests(ApiFactory factory) : IClassFixture<ApiFactory>
             new { lines = new[] { new { productId, quantity = 3m } } });
 
         Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Contains("only 2 is outstanding", await res.Content.ReadAsStringAsync());
         Assert.Equal(8m, await TestData.BalanceAsync(warehouse, productId));
     }
 

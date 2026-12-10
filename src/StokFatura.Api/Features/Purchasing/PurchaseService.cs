@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using StokFatura.Api.Common;
@@ -126,7 +127,8 @@ public class PurchaseService(AppDbContext db, StockService stock, TimeProvider c
             if (receipt.Quantity > remaining)
             {
                 throw new ConflictException(
-                    $"Cannot receive {receipt.Quantity} of product {receipt.ProductId}; only {remaining} is outstanding.");
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"Cannot receive {receipt.Quantity:0.###} of product {receipt.ProductId}; only {remaining:0.###} is outstanding."));
             }
             line.ReceivedQuantity += receipt.Quantity;
         }

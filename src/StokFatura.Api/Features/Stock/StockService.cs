@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using StokFatura.Api.Common;
 using StokFatura.Api.Data;
@@ -44,7 +45,8 @@ public class StockService(AppDbContext db, TimeProvider clock)
                 .SingleOrDefaultAsync(b => b.ProductId == productId)
                 ?? throw new NotFoundException($"Product {productId} was not found.");
             throw new ConflictException(
-                $"Insufficient stock for {balance.Product.Sku}: requested {quantity}, available {balance.Quantity}.");
+                string.Create(CultureInfo.InvariantCulture,
+                    $"Insufficient stock for {balance.Product.Sku}: requested {quantity:0.###}, available {balance.Quantity:0.###}."));
         }
 
         await RecordAsync(productId, -quantity, type, userId, source, reason);
