@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using StokFatura.Api.Features.Parties;
 using StokFatura.Api.Features.Products;
 using StokFatura.Api.Features.Users;
 
@@ -8,6 +9,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<Customer> Customers => Set<Customer>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -32,6 +35,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(p => p.SalesPrice).HasPrecision(18, 2);
             e.Property(p => p.CriticalStockLevel).HasPrecision(18, 3);
             e.ToTable(t => t.HasCheckConstraint("CK_Products_VatRate", "[VatRate] IN (1, 10, 20)"));
+        });
+        ConfigureParty<Supplier>(b);
+        ConfigureParty<Customer>(b);
+    }
+
+    private static void ConfigureParty<T>(ModelBuilder b) where T : class, IParty
+    {
+        b.Entity<T>(e =>
+        {
+            e.Property(p => p.Title).HasMaxLength(200);
+            e.Property(p => p.TaxNumber).HasMaxLength(11);
+            e.HasIndex(p => p.TaxNumber).IsUnique();
+            e.Property(p => p.Address).HasMaxLength(500);
+            e.Property(p => p.Email).HasMaxLength(200);
         });
     }
 }

@@ -1,0 +1,109 @@
+using System.Net;
+using System.Net.Http.Json;
+using StokFatura.Api.Common;
+using StokFatura.Api.Features.Parties;
+using StokFatura.Api.Features.Users;
+
+namespace StokFatura.IntegrationTests;
+
+public class PartiesTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private static object NewParty(string taxNumber, string title = "Ege Kırtasiye Ltd. Şti.") => new
+    {
+        title,
+        taxNumber,
+        address = "Atatürk Cad. No:12 Manisa",
+        email = "satis@example.com"
+    };
+
+    [Fact]
+    public async Task Create_supplier_with_valid_vkn()
+    {
+        var client = await factory.ClientAsAsync(Role.Purchasing);
+
+        var res = await client.PostAsJsonAsync("/api/suppliers", NewParty("1234567890"));
+
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var dto = await res.Content.ReadFromJsonAsync<PartyDto>(ApiFactory.Json);
+        Assert.Equal("1234567890", dto!.TaxNumber);
+        Assert.True(dto.IsActive);
+    }
+
+    [Fact]
+    public async Task Create_customer_with_valid_tckn_trims_it()
+    {
+        var client = await factory.ClientAsAsync(Role.Sales);
+
+        var res = await client.PostAsJsonAsync("/api/customers", NewParty(" 10000000146 ", "Ahmet Demir"));
+
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var dto = await res.Content.ReadFromJsonAsync<PartyDto>(ApiFactory.Json);
+        Assert.Equal("10000000146", dto!.TaxNumber);
+    }
+
+    [Theory]
+    [InlineData("1234567891")]
+    [InlineData("12345 67890")]
+    [InlineData("12345678a0")]
+    public async Task Invalid_tax_number_returns_400(string taxNumber)
+    {
+        var client = await factory.ClientAsAsync(Role.Purchasing);
+        var res = await client.PostAsJsonAsync("/api/suppliers", NewParty(taxNumber));
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Duplicate_tax_number_returns_409()
+    {
+        var client = await factory.ClientAsAsync(Role.Purchasing);
+        (await client.PostAsJsonAsync("/api/suppliers", NewParty("1111111114"))).EnsureSuccessStatusCode();
+
+        var res = await client.PostAsJsonAsync("/api/suppliers", NewParty("1111111114", "Başka Firma"));
+
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Purchasing_cannot_create_customer()
+    {
+        var client = await factory.ClientAsAsync(Role.Purchasing);
+        var res = await client.PostAsJsonAsync("/api/customers", NewParty("9876543217"));
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Sales_cannot_create_supplier()
+    {
+        var client = await factory.ClientAsAsync(Role.Sales);
+        var res = await client.PostAsJsonAsync("/api/suppliers", NewParty("9876543217"));
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Any_role_can_list_customers()
+    {
+        var sales = await factory.ClientAsAsync(Role.Sales);
+        (await sales.PostAsJsonAsync("/api/customers", NewParty("9876543217", "Liste Müşterisi"))).EnsureSuccessStatusCode();
+        var warehouse = await factory.ClientAsAsync(Role.Warehouse);
+
+        var page = await warehouse.GetFromJsonAsync<PagedResult<PartyDto>>("/api/customers?search=Liste", ApiFactory.Json);
+
+        Assert.Single(page!.Items);
+    }
+
+    [Fact]
+    public async Task Update_and_deactivate_supplier()
+    {
+        var client = await factory.ClientAsAsync(Role.Purchasing);
+        var created = await (await client.PostAsJsonAsync("/api/suppliers", NewParty("2222222224", "Güncellenecek Firma")))
+            .Content.ReadFromJsonAsync<PartyDto>(ApiFactory.Json);
+
+        var put = await client.PutAsJsonAsync($"/api/suppliers/{created!.Id}", NewParty("2222222224", "Yeni Unvan A.Ş."));
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync($"/api/suppliers/{created.Id}/deactivate", null)).StatusCode);
+
+        var got = await client.GetFromJsonAsync<PartyDto>($"/api/suppliers/{created.Id}", ApiFactory.Json);
+        Assert.Equal("Yeni Unvan A.Ş.", got!.Title);
+        Assert.False(got.IsActive);
+    }
+}
