@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StokFatura.Api.Common;
 using StokFatura.Api.Data;
+using StokFatura.Api.Features.Stock;
 
 namespace StokFatura.Api.Features.Products;
 
@@ -35,6 +36,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
         var product = new Product();
         await Apply(product, request);
         db.Products.Add(product);
+        db.StockBalances.Add(new StockBalance { Product = product });
         await db.SaveChangesAsync();
         return Created($"/api/products/{product.Id}", ProductDto.From(product));
     }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using StokFatura.Api.Features.Parties;
 using StokFatura.Api.Features.Products;
+using StokFatura.Api.Features.Stock;
 using StokFatura.Api.Features.Users;
 
 namespace StokFatura.Api.Data;
@@ -11,6 +12,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<StockBalance> StockBalances => Set<StockBalance>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -35,6 +38,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(p => p.SalesPrice).HasPrecision(18, 2);
             e.Property(p => p.CriticalStockLevel).HasPrecision(18, 3);
             e.ToTable(t => t.HasCheckConstraint("CK_Products_VatRate", "[VatRate] IN (1, 10, 20)"));
+        });
+        b.Entity<StockBalance>(e =>
+        {
+            e.HasKey(x => x.ProductId);
+            e.HasOne(x => x.Product).WithOne().HasForeignKey<StockBalance>(x => x.ProductId);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("CK_StockBalances_Quantity", "[Quantity] >= 0"));
+        });
+        b.Entity<StockMovement>(e =>
+        {
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.SourceType).HasMaxLength(30);
+            e.Property(x => x.Reason).HasMaxLength(200);
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId);
+            e.HasIndex(x => new { x.ProductId, x.Id });
         });
         ConfigureParty<Supplier>(b);
         ConfigureParty<Customer>(b);
