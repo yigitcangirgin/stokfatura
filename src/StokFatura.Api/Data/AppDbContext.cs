@@ -19,7 +19,10 @@ public class AppDbContext(
     TimeProvider? clock = null) : DbContext(options)
 {
     private static readonly HashSet<Type> AuditedTypes =
-        [typeof(Product), typeof(Supplier), typeof(Customer), typeof(PurchaseOrder), typeof(Invoice), typeof(User)];
+        [
+            typeof(Product), typeof(Supplier), typeof(Customer), typeof(PurchaseOrder), typeof(PurchaseOrderLine),
+            typeof(Invoice), typeof(User)
+        ];
 
     private static readonly HashSet<string> HiddenProperties = [nameof(User.PasswordHash), nameof(PurchaseOrder.RowVersion)];
 
@@ -117,6 +120,10 @@ public class AppDbContext(
                     changes[property.Metadata.Name] = new { old = property.OriginalValue, @new = property.CurrentValue };
                     break;
             }
+        }
+        if (entry.Entity is PurchaseOrderLine line && entry.State == EntityState.Modified && changes.Count > 0)
+        {
+            changes[nameof(PurchaseOrderLine.PurchaseOrderId)] = line.PurchaseOrderId;
         }
         return changes;
     }

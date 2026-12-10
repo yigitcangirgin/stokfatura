@@ -242,4 +242,25 @@ public class PurchaseOrdersTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Contains(page!.Items, o => o.Id == order.Id);
         Assert.All(page.Items, o => Assert.Equal(PurchaseStatus.Cancelled, o.Status));
     }
+
+    [Fact]
+    public async Task Parallel_receipts_never_exceed_ordered_quantity()
+    {
+        var (buyer, supplierId, productId) = await SetupAsync();
+        var warehouse = await factory.ClientAsAsync(Role.Warehouse);
+        var order = await CreateAsync(buyer, supplierId, productId, 10m, 5m);
+        await ActAsync(buyer, order.Id, "submit");
+        await ActAsync(buyer, order.Id, "order");
+        await ActAsync(warehouse, order.Id, "receipts", new { lines = new[] { new { productId, quantity = 2m } } });
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ =>
+            warehouse.PostAsJsonAsync($"/api/purchase-orders/{order.Id}/receipts",
+                new { lines = new[] { new { productId, quantity = 7m } } })));
+
+        Assert.Single(results, r => r.StatusCode == HttpStatusCode.OK);
+        Assert.All(results, r => Assert.Contains(r.StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.Conflict }));
+        Assert.Equal(9m, await TestData.BalanceAsync(warehouse, productId));
+        var current = await warehouse.GetFromJsonAsync<PurchaseOrderDto>($"/api/purchase-orders/{order.Id}", ApiFactory.Json);
+        Assert.Equal(9m, current!.Lines.Single().ReceivedQuantity);
+    }
 }

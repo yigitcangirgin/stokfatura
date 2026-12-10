@@ -87,4 +87,30 @@ public class AuditTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var sales = await factory.ClientAsAsync(Role.Sales);
         Assert.Equal(HttpStatusCode.Forbidden, (await sales.GetAsync("/api/audit")).StatusCode);
     }
+
+    [Fact]
+    public async Task Goods_receipt_line_change_is_logged()
+    {
+        var admin = await factory.AdminClientAsync();
+        var supplier = await TestData.CreateSupplierAsync(admin);
+        var product = await TestData.CreateProductAsync(admin);
+        var res = await admin.PostAsJsonAsync("/api/purchase-orders",
+            new { supplierId = supplier.Id, lines = new[] { new { productId = product.Id, quantity = 10m, unitCost = 1m } } });
+        var order = await res.Content.ReadFromJsonAsync<StokFatura.Api.Features.Purchasing.PurchaseOrderDto>(ApiFactory.Json);
+        foreach (var action in new[] { "submit", "order" })
+        {
+            (await admin.PostAsync($"/api/purchase-orders/{order!.Id}/{action}", null)).EnsureSuccessStatusCode();
+        }
+        for (var i = 0; i < 2; i++)
+        {
+            (await admin.PostAsJsonAsync($"/api/purchase-orders/{order!.Id}/receipts",
+                new { lines = new[] { new { productId = product.Id, quantity = 3m } } })).EnsureSuccessStatusCode();
+        }
+
+        var page = await admin.GetFromJsonAsync<PagedResult<AuditEntryDto>>("/api/audit?entityType=PurchaseOrderLine&pageSize=100", ApiFactory.Json);
+
+        Assert.Contains(page!.Items, e => e.Action == "Updated"
+            && e.Changes.Contains($"\"PurchaseOrderId\":{order!.Id}")
+            && e.Changes.Contains("\"ReceivedQuantity\":{\"old\":3"));
+    }
 }

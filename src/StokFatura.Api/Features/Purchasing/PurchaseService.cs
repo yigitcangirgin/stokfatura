@@ -99,8 +99,21 @@ public class PurchaseService(AppDbContext db, StockService stock, TimeProvider c
     public async Task<PurchaseOrder> ReceiveAsync(int id, ReceiptRequest request, int userId)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
+
+        // Touch the order row first: the update lock serializes concurrent receipts and closes of the same
+        // order until commit, and the new rowversion makes any stale save of this order fail with 409.
+        var locked = await db.PurchaseOrders
+            .Where(o => o.Id == id && (o.Status == PurchaseStatus.Ordered || o.Status == PurchaseStatus.PartiallyReceived))
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, o => o.Status));
+        foreach (var stale in db.ChangeTracker.Entries()
+                     .Where(e => e.Entity is PurchaseOrder { Id: var o } && o == id
+                         || e.Entity is PurchaseOrderLine { PurchaseOrderId: var p } && p == id)
+                     .ToList())
+        {
+            stale.State = EntityState.Detached;
+        }
         var order = await FindAsync(id);
-        if (order.Status is not (PurchaseStatus.Ordered or PurchaseStatus.PartiallyReceived))
+        if (locked == 0)
         {
             throw new ConflictException("Goods can only be received for ordered purchase orders.");
         }
