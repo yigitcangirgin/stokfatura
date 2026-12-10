@@ -1,0 +1,31 @@
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace StokFatura.Api.Common;
+
+public class ApiExceptionHandler(IProblemDetailsService problems) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken ct)
+    {
+        var (status, title) = exception switch
+        {
+            NotFoundException e => (StatusCodes.Status404NotFound, e.Message),
+            ConflictException e => (StatusCodes.Status409Conflict, e.Message),
+            DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } =>
+                (StatusCodes.Status409Conflict, "A record with the same unique value already exists."),
+            _ => (0, "")
+        };
+        if (status == 0)
+        {
+            return false;
+        }
+
+        context.Response.StatusCode = status;
+        return await problems.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = context,
+            ProblemDetails = { Status = status, Title = title }
+        });
+    }
+}

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using StokFatura.Api.Features.Products;
 using StokFatura.Api.Features.Users;
 
 namespace StokFatura.Api.Data;
@@ -6,6 +7,7 @@ namespace StokFatura.Api.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<Product> Products => Set<Product>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -20,6 +22,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.HasKey(r => new { r.UserId, r.Role });
             e.Property(r => r.Role).HasConversion<string>().HasMaxLength(20);
+        });
+        b.Entity<Product>(e =>
+        {
+            e.Property(p => p.Sku).HasMaxLength(40);
+            e.HasIndex(p => p.Sku).IsUnique();
+            e.Property(p => p.Name).HasMaxLength(200);
+            e.Property(p => p.Unit).HasConversion<string>().HasMaxLength(10);
+            e.Property(p => p.SalesPrice).HasPrecision(18, 2);
+            e.Property(p => p.CriticalStockLevel).HasPrecision(18, 3);
+            e.ToTable(t => t.HasCheckConstraint("CK_Products_VatRate", "[VatRate] IN (1, 10, 20)"));
         });
     }
 }
