@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using StokFatura.Api.Features.Invoicing;
 using StokFatura.Api.Features.Parties;
 using StokFatura.Api.Features.Products;
 using StokFatura.Api.Features.Purchasing;
@@ -16,6 +17,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<StockBalance> StockBalances => Set<StockBalance>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<InvoiceSequence> InvoiceSequences => Set<InvoiceSequence>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -74,6 +77,35 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.ReceivedQuantity).HasPrecision(18, 3);
             e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("CK_PurchaseOrderLines_Received", "[ReceivedQuantity] >= 0 AND [ReceivedQuantity] <= [Quantity]"));
+        });
+        b.Entity<Invoice>(e =>
+        {
+            e.Property(x => x.Number).HasMaxLength(16);
+            e.HasIndex(x => x.Number).IsUnique();
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.NetTotal).HasPrecision(18, 2);
+            e.Property(x => x.VatTotal).HasPrecision(18, 2);
+            e.Property(x => x.GrandTotal).HasPrecision(18, 2);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId);
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.InvoiceId);
+            e.HasIndex(x => x.IssuedAt);
+        });
+        b.Entity<InvoiceLine>(e =>
+        {
+            e.Property(x => x.Description).HasMaxLength(200);
+            e.Property(x => x.Unit).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Quantity).HasPrecision(18, 3);
+            e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            e.Property(x => x.DiscountPercent).HasPrecision(5, 2);
+            e.Property(x => x.NetAmount).HasPrecision(18, 2);
+            e.Property(x => x.VatAmount).HasPrecision(18, 2);
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<InvoiceSequence>(e =>
+        {
+            e.HasKey(x => x.Year);
+            e.Property(x => x.Year).ValueGeneratedNever();
         });
         ConfigureParty<Supplier>(b);
         ConfigureParty<Customer>(b);
