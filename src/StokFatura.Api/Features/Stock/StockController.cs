@@ -12,7 +12,9 @@ namespace StokFatura.Api.Features.Stock;
 public class StockController(AppDbContext db, StockService stock) : ControllerBase
 {
     [HttpGet]
-    public async Task<List<StockRowDto>> List(bool criticalOnly = false)
+    public Task<List<StockRowDto>> List(bool criticalOnly = false) => QueryAsync(db, criticalOnly);
+
+    internal static async Task<List<StockRowDto>> QueryAsync(AppDbContext db, bool criticalOnly)
     {
         var balances = db.StockBalances.AsNoTracking();
         if (criticalOnly)
