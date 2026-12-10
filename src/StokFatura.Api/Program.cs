@@ -30,6 +30,8 @@ builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<StockService>();
 builder.Services.AddScoped<PurchaseService>();
 builder.Services.AddScoped<InvoiceService>();
+builder.Services.Configure<CompanyOptions>(builder.Configuration.GetSection("Company"));
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 builder.Services.Configure<PurchasingOptions>(builder.Configuration.GetSection("Purchasing"));
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
