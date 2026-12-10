@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using StokFatura.Api.Common;
 using StokFatura.Api.Data;
+using StokFatura.Api.Data.Seed;
 using StokFatura.Api.Features.Auth;
 using StokFatura.Api.Features.Invoicing;
 using StokFatura.Api.Features.Purchasing;
@@ -67,7 +68,21 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 
+var seeding = args.Contains("seed");
+if (seeding)
+{
+    DemoSeeder.UseSettableClock(builder.Services);
+}
+
 var app = builder.Build();
+
+if (seeding)
+{
+    await new DatabaseInitializer(app.Services, app.Configuration).StartAsync(CancellationToken.None);
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<DemoSeeder>().SeedAsync();
+    return;
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

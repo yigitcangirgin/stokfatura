@@ -65,9 +65,14 @@ public static class InvoicePdf
                     });
                     table.Header(h =>
                     {
-                        foreach (var title in new[] { "#", "Açıklama", "Miktar", "Birim Fiyat", "İsk. %", "KDV %", "Tutar" })
+                        foreach (var (title, numeric) in new[]
                         {
-                            h.Cell().Background(Colors.Grey.Lighten3).Padding(4).Text(title).SemiBold();
+                            ("#", false), ("Açıklama", false), ("Miktar", true), ("Birim Fiyat", true),
+                            ("İsk. %", true), ("KDV %", true), ("Tutar", true)
+                        })
+                        {
+                            var cell = h.Cell().Background(Colors.Grey.Lighten3).Padding(4);
+                            (numeric ? cell.AlignRight() : cell).Text(title).SemiBold();
                         }
                     });
                     var index = 1;
