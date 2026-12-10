@@ -1,4 +1,9 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using StokFatura.Api.Common;
+using StokFatura.Api.Features.Audit;
 using StokFatura.Api.Features.Invoicing;
 using StokFatura.Api.Features.Parties;
 using StokFatura.Api.Features.Products;
@@ -8,8 +13,18 @@ using StokFatura.Api.Features.Users;
 
 namespace StokFatura.Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public class AppDbContext(
+    DbContextOptions<AppDbContext> options,
+    ICurrentUser? currentUser = null,
+    TimeProvider? clock = null) : DbContext(options)
 {
+    private static readonly HashSet<Type> AuditedTypes =
+        [typeof(Product), typeof(Supplier), typeof(Customer), typeof(PurchaseOrder), typeof(Invoice), typeof(User)];
+
+    private static readonly HashSet<string> HiddenProperties = [nameof(User.PasswordHash), nameof(PurchaseOrder.RowVersion)];
+
+    private static readonly JsonSerializerOptions AuditJson = new() { Converters = { new JsonStringEnumConverter() } };
+
     public DbSet<User> Users => Set<User>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
@@ -20,6 +35,91 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceSequence> InvoiceSequences => Set<InvoiceSequence>();
     public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+    public void AddAudit(string entityType, object entityId, string action, Dictionary<string, object?> changes) =>
+        AuditEntries.Add(NewAudit(entityType, entityId.ToString()!, action, changes));
+
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        ChangeTracker.DetectChanges();
+        var tracked = ChangeTracker.Entries()
+            .Where(e => AuditedTypes.Contains(e.Entity.GetType())
+                && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Select(e => (Entry: e, Action: e.State.ToString(), Changes: Describe(e)))
+            .Where(x => x.Action != nameof(EntityState.Modified) || x.Changes.Count > 0)
+            .ToList();
+        if (tracked.Count == 0)
+        {
+            return await base.SaveChangesAsync(cancellationToken);
+        }
+
+        var ownTransaction = Database.CurrentTransaction is null
+            ? await Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        try
+        {
+            var result = await base.SaveChangesAsync(cancellationToken);
+            foreach (var (entry, action, changes) in tracked)
+            {
+                var id = string.Join(",", entry.Metadata.FindPrimaryKey()!.Properties.Select(p => entry.Property(p.Name).CurrentValue));
+                AuditEntries.Add(NewAudit(entry.Metadata.ClrType.Name, id, action switch
+                {
+                    nameof(EntityState.Added) => "Created",
+                    nameof(EntityState.Modified) => "Updated",
+                    _ => action
+                }, changes));
+            }
+            await base.SaveChangesAsync(cancellationToken);
+            if (ownTransaction is not null)
+            {
+                await ownTransaction.CommitAsync(cancellationToken);
+            }
+            return result;
+        }
+        finally
+        {
+            if (ownTransaction is not null)
+            {
+                await ownTransaction.DisposeAsync();
+            }
+        }
+    }
+
+    private AuditEntry NewAudit(string entityType, string entityId, string action, Dictionary<string, object?> changes) => new()
+    {
+        EntityType = entityType,
+        EntityId = entityId,
+        Action = action,
+        Changes = JsonSerializer.Serialize(changes, AuditJson),
+        UserId = currentUser?.UserId,
+        Timestamp = (clock ?? TimeProvider.System).GetUtcNow()
+    };
+
+    private static Dictionary<string, object?> Describe(EntityEntry entry)
+    {
+        var changes = new Dictionary<string, object?>();
+        foreach (var property in entry.Properties)
+        {
+            if (HiddenProperties.Contains(property.Metadata.Name))
+            {
+                continue;
+            }
+            switch (entry.State)
+            {
+                case EntityState.Added:
+                    changes[property.Metadata.Name] = new { old = (object?)null, @new = property.CurrentValue };
+                    break;
+                case EntityState.Deleted:
+                    changes[property.Metadata.Name] = new { old = property.OriginalValue, @new = (object?)null };
+                    break;
+                case EntityState.Modified when property.IsModified && !Equals(property.OriginalValue, property.CurrentValue):
+                    changes[property.Metadata.Name] = new { old = property.OriginalValue, @new = property.CurrentValue };
+                    break;
+            }
+        }
+        return changes;
+    }
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -102,6 +202,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.NetAmount).HasPrecision(18, 2);
             e.Property(x => x.VatAmount).HasPrecision(18, 2);
             e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<AuditEntry>(e =>
+        {
+            e.Property(x => x.EntityType).HasMaxLength(40);
+            e.Property(x => x.EntityId).HasMaxLength(40);
+            e.Property(x => x.Action).HasMaxLength(10);
+            e.HasIndex(x => new { x.EntityType, x.EntityId });
+            e.HasIndex(x => x.Timestamp);
         });
         b.Entity<IdempotencyKey>(e =>
         {

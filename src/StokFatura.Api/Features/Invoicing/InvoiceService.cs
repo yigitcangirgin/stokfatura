@@ -129,6 +129,13 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
             throw new ConflictException($"Invoice {invoice.Number} is already cancelled.");
         }
 
+        db.AddAudit(nameof(Invoice), invoice.Id, "Updated", new Dictionary<string, object?>
+        {
+            [nameof(Invoice.Status)] = new { old = nameof(InvoiceStatus.Issued), @new = nameof(InvoiceStatus.Cancelled) },
+            [nameof(Invoice.CancelledAt)] = new { old = (object?)null, @new = now }
+        });
+        await db.SaveChangesAsync();
+
         foreach (var line in invoice.Lines)
         {
             await stock.AddAsync(line.ProductId, line.Quantity, MovementType.InvoiceCancellation, userId,
