@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using StokFatura.Domain;
 
 namespace StokFatura.Api.Common;
 
@@ -12,6 +13,7 @@ public class ApiExceptionHandler(IProblemDetailsService problems) : IExceptionHa
         {
             NotFoundException e => (StatusCodes.Status404NotFound, e.Message),
             ConflictException e => (StatusCodes.Status409Conflict, e.Message),
+            DomainRuleException e => (StatusCodes.Status409Conflict, e.Message),
             DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } =>
                 (StatusCodes.Status409Conflict, "A record with the same unique value already exists."),
             _ => (0, "")
