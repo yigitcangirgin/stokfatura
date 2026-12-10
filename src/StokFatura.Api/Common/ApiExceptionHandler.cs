@@ -15,6 +15,7 @@ public class ApiExceptionHandler(IProblemDetailsService problems) : IExceptionHa
             ConflictException e => (StatusCodes.Status409Conflict, e.Message),
             DomainRuleException e => (StatusCodes.Status409Conflict, e.Message),
             ForbiddenException e => (StatusCodes.Status403Forbidden, e.Message),
+            UnprocessableException e => (StatusCodes.Status422UnprocessableEntity, e.Message),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "The record was changed by someone else. Reload and try again."),
             DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } =>
                 (StatusCodes.Status409Conflict, "A record with the same unique value already exists."),

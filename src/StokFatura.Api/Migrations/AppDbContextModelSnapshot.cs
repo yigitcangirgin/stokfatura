@@ -22,6 +22,31 @@ namespace StokFatura.Api.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("StokFatura.Api.Features.Invoicing.IdempotencyKey", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("InvoiceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("UserId", "Key");
+
+                    b.ToTable("IdempotencyKeys");
+                });
+
             modelBuilder.Entity("StokFatura.Api.Features.Invoicing.Invoice", b =>
                 {
                     b.Property<int>("Id")
@@ -461,6 +486,15 @@ namespace StokFatura.Api.Migrations
                     b.HasKey("UserId", "Role");
 
                     b.ToTable("UserRole");
+                });
+
+            modelBuilder.Entity("StokFatura.Api.Features.Invoicing.IdempotencyKey", b =>
+                {
+                    b.HasOne("StokFatura.Api.Features.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("StokFatura.Api.Features.Invoicing.Invoice", b =>

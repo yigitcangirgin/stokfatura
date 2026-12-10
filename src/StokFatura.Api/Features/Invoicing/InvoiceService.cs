@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using StokFatura.Api.Common;
@@ -11,7 +13,32 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
 {
     public static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
 
-    public async Task<Invoice> CreateAsync(CreateInvoiceRequest request, int userId)
+    public static readonly TimeSpan IdempotencyWindow = TimeSpan.FromHours(24);
+
+    public async Task<(Invoice Invoice, bool Replayed)> CreateAsync(CreateInvoiceRequest request, int userId, string idempotencyKey)
+    {
+        var hash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
+        var existingInvoiceId = await ReserveKeyAsync(userId, idempotencyKey, hash);
+        if (existingInvoiceId is not null)
+        {
+            return (await FindAsync(existingInvoiceId.Value), true);
+        }
+
+        try
+        {
+            return (await CreateAsync(request, userId, (userId, idempotencyKey)), false);
+        }
+        catch
+        {
+            db.ChangeTracker.Clear();
+            await db.IdempotencyKeys
+                .Where(k => k.UserId == userId && k.Key == idempotencyKey && k.InvoiceId == null)
+                .ExecuteDeleteAsync();
+            throw;
+        }
+    }
+
+    public async Task<Invoice> CreateAsync(CreateInvoiceRequest request, int userId, (int UserId, string Key)? idempotencyKey = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
 
@@ -75,8 +102,78 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
                 new MovementSource(nameof(Invoice), invoice.Id));
         }
 
+        if (idempotencyKey is { } key)
+        {
+            await db.IdempotencyKeys
+                .Where(k => k.UserId == key.UserId && k.Key == key.Key)
+                .ExecuteUpdateAsync(s => s.SetProperty(k => k.InvoiceId, invoice.Id));
+        }
+
         await tx.CommitAsync();
         return invoice;
+    }
+
+    public async Task<Invoice> CancelAsync(int id, int userId)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var now = clock.GetUtcNow().ToOffset(TurkeyOffset);
+        var cancelled = await db.Invoices
+            .Where(i => i.Id == id && i.Status == InvoiceStatus.Issued)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(i => i.Status, InvoiceStatus.Cancelled)
+                .SetProperty(i => i.CancelledAt, now));
+        var invoice = await db.Invoices.AsNoTracking().Include(i => i.Lines).SingleOrDefaultAsync(i => i.Id == id)
+            ?? throw new NotFoundException($"Invoice {id} was not found.");
+        if (cancelled == 0)
+        {
+            throw new ConflictException($"Invoice {invoice.Number} is already cancelled.");
+        }
+
+        foreach (var line in invoice.Lines)
+        {
+            await stock.AddAsync(line.ProductId, line.Quantity, MovementType.InvoiceCancellation, userId,
+                new MovementSource(nameof(Invoice), invoice.Id));
+        }
+        await tx.CommitAsync();
+        return invoice;
+    }
+
+    private async Task<int?> ReserveKeyAsync(int userId, string key, string hash)
+    {
+        while (true)
+        {
+            var now = clock.GetUtcNow();
+            var reservation = new IdempotencyKey { UserId = userId, Key = key, RequestHash = hash, CreatedAt = now };
+            db.IdempotencyKeys.Add(reservation);
+            try
+            {
+                await db.SaveChangesAsync();
+                return null;
+            }
+            catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
+            {
+                db.Entry(reservation).State = EntityState.Detached;
+            }
+
+            var existing = await db.IdempotencyKeys.AsNoTracking().SingleOrDefaultAsync(k => k.UserId == userId && k.Key == key);
+            if (existing is null)
+            {
+                continue;
+            }
+            if (existing.CreatedAt < now - IdempotencyWindow)
+            {
+                await db.IdempotencyKeys
+                    .Where(k => k.UserId == userId && k.Key == key && k.CreatedAt == existing.CreatedAt)
+                    .ExecuteDeleteAsync();
+                continue;
+            }
+            if (existing.RequestHash != hash)
+            {
+                throw new UnprocessableException("This Idempotency-Key was already used with a different request body.");
+            }
+            return existing.InvoiceId
+                ?? throw new ConflictException("A request with this Idempotency-Key is still being processed.");
+        }
     }
 
     public async Task<Invoice> FindAsync(int id) =>

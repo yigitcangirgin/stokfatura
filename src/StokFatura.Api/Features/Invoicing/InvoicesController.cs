@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -37,9 +38,21 @@ public class InvoicesController(AppDbContext db, InvoiceService invoices) : Cont
 
     [HttpPost]
     [Authorize(Roles = Sellers)]
-    public async Task<ActionResult<InvoiceDto>> Create(CreateInvoiceRequest request)
+    public async Task<ActionResult<InvoiceDto>> Create(
+        CreateInvoiceRequest request,
+        [FromHeader(Name = "Idempotency-Key"), MaxLength(100)] string? idempotencyKey)
     {
-        var invoice = await invoices.CreateAsync(request, User.GetUserId());
-        return Created($"/api/invoices/{invoice.Id}", InvoiceDto.From(invoice));
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            var invoice = await invoices.CreateAsync(request, User.GetUserId());
+            return Created($"/api/invoices/{invoice.Id}", InvoiceDto.From(invoice));
+        }
+
+        var (result, replayed) = await invoices.CreateAsync(request, User.GetUserId(), idempotencyKey.Trim());
+        return replayed ? Ok(InvoiceDto.From(result)) : Created($"/api/invoices/{result.Id}", InvoiceDto.From(result));
     }
+
+    [HttpPost("{id:int}/cancel")]
+    [Authorize(Roles = Sellers)]
+    public async Task<InvoiceDto> Cancel(int id) => InvoiceDto.From(await invoices.CancelAsync(id, User.GetUserId()));
 }
