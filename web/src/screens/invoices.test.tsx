@@ -235,3 +235,34 @@ test('only sales can cancel an invoice', async () => {
   await screen.findByRole('button', { name: 'PDF indir' })
   expect(screen.queryByRole('button', { name: 'Faturayı iptal et' })).toBeNull()
 })
+
+test.each([[20, '20,01'], [100, '100,5']])('a discount over %i percent is refused before it is sent', async (percent, over) => {
+  fakeApi({ 'GET /api/invoices/discount-limit': { percent } })
+  const { user } = open('/fatura/yeni', 'Sales')
+  await user.selectOptions(await screen.findByLabelText('Müşteri'), '2')
+  await user.type(screen.getByLabelText('Ürün ekle'), 'a4{Enter}')
+  const discount = screen.getByLabelText('A4 Fotokopi Kağıdı indirimi')
+  await user.clear(discount)
+  await user.type(discount, over)
+  expect(screen.getByText(`İndirimi 0 ile ${percent} arasında yaz. Ondalık için virgül kullan.`)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Faturayı kes' })).toBeDisabled()
+  await user.clear(discount)
+  await user.type(discount, String(percent))
+  expect(screen.getByRole('button', { name: 'Faturayı kes' })).toBeEnabled()
+})
+
+test('a limit that was lowered meanwhile is loaded again', async () => {
+  let percent = 20
+  fakeApi({
+    'GET /api/invoices/discount-limit': () => ({ percent }),
+    'POST /api/invoices': () => { percent = 10; return problem(409, '', 'discount_limit') },
+  })
+  const { user } = open('/fatura/yeni', 'Sales')
+  await user.selectOptions(await screen.findByLabelText('Müşteri'), '2')
+  await user.type(screen.getByLabelText('Ürün ekle'), 'a4{Enter}')
+  await user.clear(screen.getByLabelText('A4 Fotokopi Kağıdı indirimi'))
+  await user.type(screen.getByLabelText('A4 Fotokopi Kağıdı indirimi'), '15')
+  await user.click(screen.getByRole('button', { name: 'Faturayı kes' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('İndirim sınırı aşıldı, fatura kesilmedi.')
+  expect(await screen.findByText(/İndirimi 0 ile 10 arasında yaz/)).toBeInTheDocument()
+})

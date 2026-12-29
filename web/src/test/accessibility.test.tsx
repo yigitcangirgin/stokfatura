@@ -18,6 +18,10 @@ const answers = {
   'GET /api/purchase-orders': paged([tonerOrder, { ...tonerOrder, id: 8 }]),
   'GET /api/purchase-orders/6': { ...tonerOrder, status: 'Ordered' },
   'GET /api/users': [{ id: 7, email: 'ayse@ornek.example', fullName: 'Ayşe Yıldız', isActive: true, roles: ['Purchasing'] }],
+  'GET /api/audit': paged([
+    { id: 2, entityType: 'Product', entityId: '10', action: 'Updated', changes: '{"SalesPrice":{"old":600,"new":640}}', userId: 7, timestamp: '2026-12-30T09:00:00Z' },
+    { id: 1, entityType: 'Product', entityId: '10', action: 'Created', changes: '{"Sku":{"old":null,"new":"TNR-85A"}}', userId: null, timestamp: '2026-12-29T09:00:00Z' },
+  ]),
   'GET /api/customers/2': customers[0],
   'GET /api/products/10': products[2],
   'GET /api/stock/10/movements': paged([
@@ -54,6 +58,7 @@ test.each<[string, string, Role[], string | RegExp]>([
   ['user', '/kullanici/7', ['Admin'], 'Hesabı kapat'],
   ['customers', '/musteri', ['Sales'], 'Spil Eğitim Kurumları A.Ş.'],
   ['customer', '/musteri/2', ['Sales'], 'Pasif yap'],
+  ['change log', '/gecmis', ['Admin'], '640,00 TL'],
   ['account', '/hesap', ['Sales'], 'Şifreyi göster'],
 ])('axe finds nothing wrong on the %s screen', async (_, path, roles, ready) => {
   fakeApi(answers)

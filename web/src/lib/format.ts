@@ -7,6 +7,7 @@ const formats = (locale: string, length: 'long' | 'short') => ({
   rounded: new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: length, maximumFractionDigits: 1 }),
   percent: new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }),
   date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: length, year: 'numeric', timeZone: 'Europe/Istanbul' }),
+  dateTime: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }),
   day: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }),
   month: new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }),
 })
@@ -17,6 +18,7 @@ export const money = (value: number) => format().money.format(value)
 /** With a real minus sign, which is as wide as the plus and does not break off at a line end. */
 export const quantity = (value: number) => format().quantity.format(value).replace('-', '−')
 export const date = (value: string) => format().date.format(new Date(value))
+export const dateTime = (value: string) => format().dateTime.format(new Date(value))
 
 /** For places without room for every digit: "12,5 bin" or "12.5k". */
 export const rounded = (value: number) => format().rounded.format(value)

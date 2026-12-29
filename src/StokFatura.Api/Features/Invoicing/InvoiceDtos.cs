@@ -13,6 +13,9 @@ public record InvoiceLineRequest(
 
 public record CreateInvoiceRequest(int CustomerId, [Lines] InvoiceLineRequest[] Lines);
 
+/// <param name="Percent">The highest discount the signed-in user may give.</param>
+public record DiscountLimitDto(decimal Percent);
+
 public record InvoiceLineDto(
     int ProductId, string Description, Unit Unit, decimal Quantity, decimal UnitPrice, decimal DiscountPercent,
     int VatRate, decimal NetAmount, decimal VatAmount);

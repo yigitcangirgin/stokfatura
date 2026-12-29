@@ -11,11 +11,11 @@ import { Table } from '../table'
 
 const PAGE_SIZE = 20
 
-const statusName: Record<Invoice['status'], Text> = { Issued: ['Kesildi', 'Issued'], Cancelled: ['İptal', 'Cancelled'] }
+export const invoiceStatusName: Record<Invoice['status'], Text> = { Issued: ['Kesildi', 'Issued'], Cancelled: ['İptal', 'Cancelled'] }
 
 /** Nearly every invoice is "Kesildi", so only the exception is drawn to stand out. */
 export const Status = ({ of }: { of: Invoice }) => (
-  <span className={of.status === 'Cancelled' ? 'chip' : 'mute'}>{t(...statusName[of.status])}</span>
+  <span className={of.status === 'Cancelled' ? 'chip' : 'mute'}>{t(...invoiceStatusName[of.status])}</span>
 )
 
 const invoiceCount = (count: number) => t(`${count} fatura`, plural(count, 'invoice'))

@@ -20,10 +20,11 @@ export function Account() {
       <p className="subtitle">{user.fullName}, {user.roles.map((role) => t(...roleName[role])).join(', ')}</p>
       {hasRole(user, 'Admin') && (
         <section className="card decide still" aria-label={t('Yönetim', 'Administration')}>
-          <p className="mute">{t('Hesap aç, rolleri düzenle ya da ürünleri değiştir.', 'Add accounts, set roles or change products.')}</p>
+          <p className="mute">{t('Hesapları ve ürünleri yönet, kimin neyi değiştirdiğine bak.', 'Manage accounts and products, and see who changed what.')}</p>
           <div>
             <Link className="ghost" to="/kullanici">{t('Kullanıcılar', 'Users')}</Link>
             <Link className="ghost" to="/urun">{t('Ürünler', 'Products')}</Link>
+            <Link className="ghost" to="/gecmis">{t('İşlem geçmişi', 'Change log')}</Link>
           </div>
         </section>
       )}

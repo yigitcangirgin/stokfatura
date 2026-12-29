@@ -19,7 +19,7 @@ export const currentLanguage = () => language
 export const t = (...[tr, en]: Text) => (language === 'en' ? en : tr)
 
 /** "1 order", "2 orders". Turkish has no plural after a number. */
-export const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
+export const plural = (count: number, noun: string, many = `${noun}s`) => `${count} ${count === 1 ? noun : many}`
 
 export function setLanguage(next: Language) {
   language = next

@@ -5,15 +5,20 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using StokFatura.Api.Common;
 using StokFatura.Api.Data;
+using StokFatura.Api.Features.Users;
 
 namespace StokFatura.Api.Features.Invoicing;
 
 [ApiController]
 [Route("api/invoices")]
 [Authorize]
-public class InvoicesController(AppDbContext db, InvoiceService invoices, IOptions<CompanyOptions> company) : ControllerBase
+public class InvoicesController(
+    AppDbContext db, InvoiceService invoices, IOptions<CompanyOptions> company, IOptions<InvoicingOptions> invoicing) : ControllerBase
 {
     private const string Sellers = "Admin,Sales";
+
+    private decimal MaxDiscountPercent =>
+        User.IsInRole(nameof(Role.Admin)) ? 100m : invoicing.Value.MaxSalesDiscountPercent;
 
     [HttpGet]
     public async Task<PagedResult<InvoiceDto>> List(InvoiceStatus? status, int? customerId, [FromQuery] PageQuery query)
@@ -39,6 +44,10 @@ public class InvoicesController(AppDbContext db, InvoiceService invoices, IOptio
     [HttpGet("{id:int}")]
     public async Task<InvoiceDto> Get(int id) => InvoiceDto.From(await invoices.FindAsync(id));
 
+    [HttpGet("discount-limit")]
+    [Authorize(Roles = Sellers)]
+    public DiscountLimitDto DiscountLimit() => new(MaxDiscountPercent);
+
     [HttpPost]
     [Authorize(Roles = Sellers)]
     public async Task<ActionResult<InvoiceDto>> Create(
@@ -47,11 +56,12 @@ public class InvoicesController(AppDbContext db, InvoiceService invoices, IOptio
     {
         if (string.IsNullOrWhiteSpace(idempotencyKey))
         {
-            var invoice = await invoices.CreateAsync(request, User.GetUserId());
+            var invoice = await invoices.CreateAsync(request, User.GetUserId(), MaxDiscountPercent);
             return Created($"/api/invoices/{invoice.Id}", InvoiceDto.From(invoice));
         }
 
-        var (result, replayed) = await invoices.CreateAsync(request, User.GetUserId(), idempotencyKey.Trim());
+        var (result, replayed) = await invoices.CreateAsync(
+            request, User.GetUserId(), MaxDiscountPercent, idempotencyKey.Trim());
         var dto = InvoiceDto.From(result);
         return replayed ? Ok(dto) : Created($"/api/invoices/{result.Id}", dto);
     }

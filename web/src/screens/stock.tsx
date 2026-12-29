@@ -5,7 +5,7 @@ import { get, getAll } from '../api/client'
 import { hasRole, useSession } from '../api/session'
 import type { Paged, Product, StockMovement, StockRow } from '../api/types'
 import { Choice } from '../choice'
-import { LoadStatus } from '../components'
+import { Done, LoadStatus } from '../components'
 import { plural, t, useLanguage, type Text } from '../language'
 import { date, money, percent, quantity, rounded, unitName } from '../lib/format'
 import { DAY, daysToLine, stockHistory } from '../lib/history'
@@ -13,6 +13,7 @@ import { barHeight, chartRows, closeness, distance, hasLine, LINE, matches, move
 import { useLoad } from '../lib/useLoad'
 import { usePendingOrders } from '../shell'
 import { Table } from '../table'
+import { AdjustStock } from './adjust-stock'
 
 const HistoryChart = lazy(() => import('../charts').then(({ HistoryChart }) => ({ default: HistoryChart })))
 
@@ -27,6 +28,8 @@ export function Stock() {
   const [onlyLow, setOnlyLow] = useState(false)
   const [params] = useSearchParams()
   const [picked, setPicked] = useState(Number(params.get('urun')))
+  /** Kept here, because a corrected product can leave the filtered list. */
+  const [corrected, setCorrected] = useState<Text>()
 
   const all = (stock.data ?? []).filter((row) => row.isActive || row.quantity !== 0)
   const low = all.filter((row) => row.isCritical).length
@@ -35,9 +38,14 @@ export function Stock() {
   const selected = rows.find((row) => row.productId === picked) ?? inChart[0] ?? rows[0]
   const detail = useRef<HTMLDivElement>(null)
 
+  const pick = (productId: number) => {
+    setPicked(productId)
+    setCorrected(undefined)
+  }
+
   /** Next to a wide table the detail is in sight. On a phone it is a screen away, so picking goes there. */
   const pickInTable = (productId: number) => {
-    setPicked(productId)
+    pick(productId)
     const box = detail.current!.getBoundingClientRect()
     if (box.top >= 0 && box.top < window.innerHeight) return
     detail.current!.scrollIntoView({ block: 'start' })
@@ -68,11 +76,12 @@ export function Stock() {
             </label>
           </div>
           {rows.length === 0 && <p className="empty">{t('Bu aramaya uyan ürün yok.', 'No product matches this search.')}</p>}
-          {rows.length > 0 && <Chart rows={rows} selected={selected?.productId} onPick={setPicked} />}
+          {rows.length > 0 && <Chart rows={rows} selected={selected?.productId} onPick={pick} />}
           {selected && (
             <div className="products">
               <div className="detail" ref={detail} tabIndex={-1} role="group" aria-label={selected.name}>
-                <Detail key={selected.productId} row={selected} />
+                {corrected && <Done>{t(...corrected)}</Done>}
+                <Detail key={selected.productId} row={selected} onChanged={stock.reload} onCorrected={setCorrected} />
               </div>
               <AllProducts rows={rows} selected={selected.productId} onPick={pickInTable} />
             </div>
@@ -183,7 +192,8 @@ function source(movement: StockMovement) {
   return movement.reason
 }
 
-function Detail({ row }: { row: StockRow }) {
+function Detail({ row, onChanged, onCorrected }: { row: StockRow; onChanged: () => void; onCorrected: (message?: Text) => void }) {
+  const adjusts = hasRole(useSession()!, 'Warehouse')
   const product = useLoad(() => get<Product>(`/api/products/${row.productId}`), 'product')
   const movements = useLoad(
     () => get<Paged<StockMovement>>(`/api/stock/${row.productId}/movements?pageSize=100`), 'movements')
@@ -220,6 +230,7 @@ function Detail({ row }: { row: StockRow }) {
           </p>
         )}
       </section>
+      {adjusts && product.data && <AdjustStock row={row} unit={unit} onSent={() => { onCorrected(undefined); onChanged(); movements.reload() }} onDone={onCorrected} />}
       {movements.data && movements.data.items.length > 0 && <History row={row} movements={movements.data} unit={unit} />}
       <section className="card pad">
         <h2>{t('Son hareketler', 'Recent movements')}</h2>

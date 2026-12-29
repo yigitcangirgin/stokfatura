@@ -27,6 +27,10 @@ const answers = {
     { id: 2, email: 'hakan@ornek.example', fullName: 'Hakan Öztürk', isActive: true, roles: ['Admin'] },
     { id: 7, email: 'ayse@ornek.example', fullName: 'Ayşe Yıldız', isActive: false, roles: ['Purchasing', 'Sales'] },
   ],
+  'GET /api/audit': paged([
+    { id: 2, entityType: 'Product', entityId: '10', action: 'Updated', changes: '{"IsActive":{"old":true,"new":false}}', userId: null, timestamp: now },
+    { id: 1, entityType: 'User', entityId: '7', action: 'Created', changes: '{"FullName":{"old":null,"new":"Ayşe Yıldız"}}', userId: 2, timestamp: now },
+  ]),
   'GET /api/stock/10/movements': paged([movement]),
   'GET /api/reports/sales': { net: 290, vat: 58, invoiceCount: 1, byRate: [{ rate: 20, base: 290, vat: 58 }] },
   'GET /api/reports/sales-by': ({ path }: { path: string }) =>
@@ -59,6 +63,9 @@ test.each<[path: string, role: Role | undefined, ready: string]>([
   ['/giris', undefined, 'Giriş yap'],
   ['/ozet', 'Admin', 'Marmara Toner'],
   ['/stok?urun=10', 'Approver', 'Stok geçmişi'],
+  ['/stok?urun=10', 'Warehouse', 'Stoğu düzelt'],
+  ['/gecmis', 'Admin', 'Sistem'],
+  ['/gecmis', 'Sales', 'İşlem geçmişini yalnızca yönetici görebilir.'],
   ['/onay', 'Approver', 'Turuncu çizgi: 5 adet.'],
   ['/onay', 'Sales', 'Turuncu çizgi: 5 adet.'],
   ['/fatura', 'Sales', invoice.number],

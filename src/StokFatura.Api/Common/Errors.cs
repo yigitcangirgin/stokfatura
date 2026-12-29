@@ -13,6 +13,7 @@ public static class ErrorCodes
 {
     public const string InsufficientStock = "insufficient_stock";
     public const string RequestInProgress = "request_in_progress";
+    public const string DiscountLimit = "discount_limit";
 }
 
 public class ForbiddenException(string message) : Exception(message);

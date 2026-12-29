@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
@@ -18,7 +19,8 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
     /// <summary>A key without an invoice for this long belongs to a request that died, not to a slow one.</summary>
     public static readonly TimeSpan AbandonedAfter = TimeSpan.FromMinutes(5);
 
-    public async Task<(Invoice Invoice, bool Replayed)> CreateAsync(CreateInvoiceRequest request, int userId, string idempotencyKey)
+    public async Task<(Invoice Invoice, bool Replayed)> CreateAsync(
+        CreateInvoiceRequest request, int userId, decimal maxDiscountPercent, string idempotencyKey)
     {
         var hash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
         var (existingInvoiceId, reservedAt) = await ReserveKeyAsync(userId, idempotencyKey, hash);
@@ -29,7 +31,7 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
 
         try
         {
-            return (await CreateAsync(request, userId, (userId, idempotencyKey, reservedAt)), false);
+            return (await CreateAsync(request, userId, maxDiscountPercent, (userId, idempotencyKey, reservedAt)), false);
         }
         catch
         {
@@ -41,7 +43,7 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
         }
     }
 
-    public async Task<Invoice> CreateAsync(CreateInvoiceRequest request, int userId,
+    public async Task<Invoice> CreateAsync(CreateInvoiceRequest request, int userId, decimal maxDiscountPercent,
         (int UserId, string Key, DateTimeOffset ReservedAt)? idempotencyKey = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -67,6 +69,14 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
                 throw new ConflictException($"Product {product.Sku} is inactive.");
             }
             var unitPrice = line.UnitPrice ?? product.SalesPrice;
+            // Compared with the list price, so that a lower unit price is not a way around the limit.
+            if (unitPrice * (100 - line.DiscountPercent) < product.SalesPrice * (100 - maxDiscountPercent))
+            {
+                throw new ConflictException(
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"Product {product.Sku} would be sold more than {maxDiscountPercent:0.##}% below its list price."),
+                    ErrorCodes.DiscountLimit);
+            }
             var amounts = VatCalculator.Line(line.Quantity, unitPrice, line.DiscountPercent, product.VatRate);
             lines.Add(new InvoiceLine
             {

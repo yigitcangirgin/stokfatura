@@ -213,7 +213,7 @@ input[aria-invalid='true'] { border-color: var(--ink); box-shadow: inset 0 0 0 1
 input.short[aria-invalid='true'] { border-color: var(--line-dark); box-shadow: inset 0 0 0 1px var(--line-dark); }
 input[type='checkbox'] { width: 17px; height: 17px; accent-color: var(--ink); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 18px; }
-.bar input[type='search'] { width: 260px; }
+.bar input[type='search'], .bar select { width: 260px; }
 .check { display: flex; align-items: center; gap: 8px; }
 .checks { display: grid; gap: 10px; margin-block: 18px 12px; }
 .checks legend { margin-bottom: 8px; font-weight: 600; }
@@ -238,6 +238,16 @@ input.number { width: 84px; min-height: 36px; padding: 6px 8px; text-align: righ
 .detail:focus { outline: none; }
 .amount { margin-top: 6px; color: var(--mute); }
 .amount .big { color: var(--ink); }
+
+summary { width: fit-content; font-weight: 600; cursor: pointer; }
+.adjust > summary { width: auto; }
+.adjust .choice { margin-block: 14px; }
+.adjust .actions { margin-top: 6px; }
+
+/* Change log */
+.log td { vertical-align: top; }
+.log ul { margin: 0; padding: 0; list-style: none; }
+.log li, .log .row-title { overflow-wrap: anywhere; }
 
 /* Stock levels. The chart area is 196px high with 24px above it for the numbers. */
 .levels { padding: 22px 24px 14px; }
@@ -344,7 +354,7 @@ input.number { width: 84px; min-height: 36px; padding: 6px 8px; text-align: righ
 .split > .decide { height: auto; }
 /* Not the reason people open the screen, so it does not follow them over the form. */
 .decide.still { position: static; box-shadow: var(--shadow); }
-.decide > div { display: flex; gap: 12px; }
+.decide > div { display: flex; flex-wrap: wrap; gap: 12px; }
 .decide button { min-width: 120px; }
 .orders { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .orders button, .roles button { padding: 11px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); text-align: left; }
@@ -504,7 +514,8 @@ form .note { margin: 0; }
   .near a { padding-block: 11px; margin-block: -11px; }
 
   input:not([type='checkbox']), select, input.number { min-height: 44px; font-size: 16px; }
-  .bar input[type='search'], input.number { width: 100%; }
+  .bar input[type='search'], .bar select, input.number { width: 100%; }
+  summary { min-height: 44px; align-content: center; }
   input.number { text-align: left; }
   .check, .back, .primary, .ghost { min-height: 44px; }
   .back, td a, td .link { display: inline-flex; align-items: center; min-height: 44px; }
@@ -570,8 +581,14 @@ form .note { margin: 0; }
   .invoice-list td:nth-child(4) { grid-area: status; font-size: 13.5px; text-align: right; }
   .invoice-list td:nth-child(5) { grid-area: total; text-align: right; }
   .invoice-list td a { min-height: 0; margin-top: 0; }
-  .stock-list td, .movement-list td, .invoice-list td { order: 0; }
-  .stock-list td::before, .movement-list td::before, .invoice-list td::before { display: none; }
+  .log tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'record action' 'who time' 'changes changes'; gap: 2px 12px; align-items: baseline; }
+  .log td:nth-child(1) { grid-area: record; }
+  .log td:nth-child(2) { grid-area: action; text-align: right; }
+  .log td:nth-child(3) { grid-area: who; color: var(--mute); }
+  .log td:nth-child(4) { grid-area: time; color: var(--mute); font-size: 13.5px; }
+  .log td:nth-child(5) { grid-area: changes; }
+  .stock-list td, .movement-list td, .invoice-list td, .log td { order: 0; }
+  .stock-list td::before, .movement-list td::before, .invoice-list td::before, .log td::before { display: none; }
   .stock-list td .link { min-height: 0; }
   tr.selected { margin: 0 -10px; padding-inline: 10px; border-radius: 8px; background: var(--page); }
 }

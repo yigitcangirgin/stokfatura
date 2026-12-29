@@ -39,6 +39,10 @@ function Form() {
   const products = useLoad(() => getAll<Product>('/api/products'), 'products')
   const stock = useLoad(() => get<StockRow[]>('/api/stock'), 'stock')
 
+  /** The API decides who may give how much, so the number is not written down here a second time. */
+  const limit = useLoad(() => get<{ percent: number }>('/api/invoices/discount-limit'), 'limit')
+  const most = limit.data?.percent ?? 100
+
   const [customerId, setCustomerId] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const searchField = useRef<HTMLInputElement>(null)
@@ -51,7 +55,9 @@ function Form() {
     (invoice) => void navigate(`/fatura/${invoice.id}`, { state: 'issued', replace: true }),
     (refusal) => {
       stock.reload()
+      limit.reload()
       setError(refusal.code === 'insufficient_stock' ? ['Stok yetmedi, fatura kesilmedi. Stok adetleri yenilendi.', 'Not enough stock, so no invoice was issued. The stock numbers were refreshed.']
+        : refusal.code === 'discount_limit' ? ['İndirim sınırı aşıldı, fatura kesilmedi. Sınır ve fiyatlar değişmiş olabilir.', 'The discount is over the limit, so no invoice was issued. The limit or the prices may have changed.']
         : refusal.status === 409 ? ['Fatura kesilmedi. Müşteri ya da ürünlerden biri artık pasif olabilir.', 'No invoice was issued. The customer or one of the products may be inactive now.']
         : describe(refusal))
     },
@@ -71,7 +77,7 @@ function Form() {
     const short = amount !== null && amount > inStock
     const problem =
       amount === null || amount === 0 ? t('Miktarı 0’dan büyük yaz. Ondalık için virgül kullan.', 'Enter a quantity above 0. Use a dot for decimals.')
-      : discount === null || discount > 100 ? t('İndirimi 0 ile 100 arasında yaz. Ondalık için virgül kullan.', 'Enter a discount from 0 to 100. Use a dot for decimals.')
+      : discount === null || discount > most ? t(`İndirimi 0 ile ${quantity(most)} arasında yaz. Ondalık için virgül kullan.`, `Enter a discount from 0 to ${quantity(most)}. Use a dot for decimals.`)
       : short ? t(`Stok yetmiyor: ${quantity(inStock)} ${unitName(line.product.unit)} var.`, `Not enough stock: ${quantity(inStock)} ${unitName(line.product.unit)} left.`)
       : null
     const { salesPrice, vatRate } = line.product
@@ -128,8 +134,8 @@ function Form() {
       <title>{t('Yeni fatura | Restockline', 'New invoice | Restockline')}</title>
       <p><Link className="back" to="/fatura">{t('Faturalar', 'Invoices')}</Link></p>
       <h1>{t('Yeni fatura', 'New invoice')}</h1>
-      <LoadStatus loads={[customers, products, stock]} bars={7} />
-      {customers.data && products.data && stock.data && (
+      <LoadStatus loads={[customers, products, stock, limit]} bars={7} />
+      {customers.data && products.data && stock.data && limit.data && (
         <div className="invoice entry">
           <section className="card pad">
             <fieldset disabled={locked} ref={form}>
@@ -175,7 +181,7 @@ function Form() {
                     cell: ({ line: { product, discount: text }, discount }) => (
                       <input className="number" inputMode="decimal" value={text}
                         aria-label={t(`${product.name} indirimi`, `Discount on ${product.name}`)} aria-describedby={`hint-${product.id}`}
-                        aria-invalid={discount === null || discount > 100} enterKeyHint="next" onKeyDown={toSearch}
+                        aria-invalid={discount === null || discount > most} enterKeyHint="next" onKeyDown={toSearch}
                         onFocus={(e) => e.target.select()}
                         onChange={(e) => change(product.id, { discount: e.target.value })} />
                     ),

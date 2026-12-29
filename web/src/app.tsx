@@ -7,6 +7,7 @@ import { homeFor } from './home'
 import { t, useLanguage } from './language'
 import { Account } from './screens/account'
 import { Approvals } from './screens/approvals'
+import { Audit } from './screens/audit'
 import { InvoiceDetail } from './screens/invoice-detail'
 import { Invoices } from './screens/invoices'
 import { Login } from './screens/login'
@@ -73,6 +74,7 @@ export const routes: RouteObject[] = [
           { path: '/kullanici', element: <Users /> },
           { path: '/kullanici/yeni', element: <UserEditor key="new" /> },
           { path: '/kullanici/:id', element: <UserEditor key="edit" /> },
+          { path: '/gecmis', element: <Audit /> },
           { path: '/hesap', element: <Account /> },
           { path: '*', element: <NotFound /> },
         ],

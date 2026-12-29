@@ -12,7 +12,7 @@ import { Table } from '../table'
 
 const PAGE_SIZE = 20
 
-const statusName: Record<PurchaseStatus, Text> = {
+export const orderStatusName: Record<PurchaseStatus, Text> = {
   Draft: ['Taslak', 'Draft'],
   PendingApproval: ['Onay bekliyor', 'Waiting for approval'],
   Approved: ['Onaylandı', 'Approved'],
@@ -29,7 +29,7 @@ const open: PurchaseStatus[] = ['Draft', 'PendingApproval', 'Approved', 'Rejecte
 
 /** Orders that still need someone stand out, finished ones step back. */
 export const OrderStatus = ({ of }: { of: PurchaseOrder }) => (
-  <span className={open.includes(of.status) ? 'chip' : 'mute'}>{t(...statusName[of.status])}</span>
+  <span className={open.includes(of.status) ? 'chip' : 'mute'}>{t(...orderStatusName[of.status])}</span>
 )
 
 const filters: Record<'open' | 'waiting' | 'all', Text> = {

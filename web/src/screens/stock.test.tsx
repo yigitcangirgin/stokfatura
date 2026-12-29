@@ -133,3 +133,50 @@ test('the stock history tells what happened at every step', async () => {
   fireEvent.change(history, { target: { value: 1 } })
   expect(history).toHaveAttribute('aria-valuetext', expect.stringMatching(/^19 Eylül 2026: .* adet, Mal kabul \+120$/))
 })
+
+test('the warehouse corrects a balance once, with a reason', async () => {
+  let left = 2
+  const { posts, calls } = fakeApi({
+    ...answers,
+    'GET /api/stock': () => stock.map((row) => (row.productId === 10 ? { ...row, quantity: left } : row)),
+    'POST /api/stock/adjustments': () => { left = 0.5; return { id: 5 } },
+  })
+  const { user } = open('/stok', 'Warehouse')
+  await user.click(await screen.findByText('Stoğu düzelt'))
+  const amount = screen.getByLabelText('Miktar (adet)')
+  const save = screen.getByRole('button', { name: 'Düzeltmeyi kaydet' })
+
+  await user.type(amount, '3')
+  expect(screen.getByText('Stokta yalnızca 2 adet var.')).toBeInTheDocument()
+  await user.click(screen.getByRole('radio', { name: 'Stoğa ekle' }))
+  expect(screen.getByText('Nedenini yaz, örneğin sayım farkı.')).toBeInTheDocument()
+  await user.click(screen.getByRole('radio', { name: 'Stoktan düş' }))
+  await user.clear(amount)
+  await user.type(amount, '1,5')
+  await user.type(screen.getByLabelText('Neden'), ' Kırık ')
+  expect(screen.getByText('Kaydedince stokta 0,5 adet olur.')).toBeInTheDocument()
+  await user.dblClick(save)
+
+  expect(await screen.findByText('Uyumlu Toner 85A stoğu düzeltildi: −1,5 adet.')).toBeInTheDocument()
+  expect(posts().map((post) => post.body)).toEqual([{ productId: 10, quantity: -1.5, reason: 'Kırık' }])
+  expect(amount).toHaveValue('')
+  expect(calls.filter((call) => call.path.startsWith('/api/stock/10/movements'))).toHaveLength(2)
+  expect((await screen.findAllByText('0,5')).length).toBeGreaterThan(0)
+})
+
+test('a correction that fails keeps what was typed and loads the stock again', async () => {
+  const { user } = (fakeApi({ ...answers, 'POST /api/stock/adjustments': () => problem(409, '', 'insufficient_stock') }), open('/stok', 'Admin'))
+  await user.click(await screen.findByText('Stoğu düzelt'))
+  await user.type(screen.getByLabelText('Miktar (adet)'), '1')
+  await user.type(screen.getByLabelText('Neden'), 'Sayım')
+  await user.click(screen.getByRole('button', { name: 'Düzeltmeyi kaydet' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Stokta bu kadar kalmamış')
+  expect(screen.getByLabelText('Neden')).toHaveValue('Sayım')
+})
+
+test('others cannot correct the stock', async () => {
+  fakeApi(answers)
+  open('/stok', 'Purchasing')
+  await screen.findByText('640,00 TL + %20 KDV')
+  expect(screen.queryByText('Stoğu düzelt')).toBeNull()
+})

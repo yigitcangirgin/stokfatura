@@ -43,6 +43,10 @@ builder.Services.Configure<CompanyOptions>(builder.Configuration.GetSection("Com
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 builder.Services.Configure<PurchasingOptions>(builder.Configuration.GetSection("Purchasing"));
 
+builder.Services.AddOptions<InvoicingOptions>().Bind(builder.Configuration.GetSection("Invoicing"))
+    .Validate(o => o.MaxSalesDiscountPercent is >= 0 and <= 100, "Invoicing:MaxSalesDiscountPercent must be from 0 to 100.")
+    .ValidateOnStart();
+
 builder.Services.AddOptions<JwtOptions>().Bind(builder.Configuration.GetSection("Jwt"))
     .Validate(o => Encoding.UTF8.GetByteCount(o.Key) >= 32, "Jwt:Key must be at least 32 bytes long.")
     .ValidateOnStart();

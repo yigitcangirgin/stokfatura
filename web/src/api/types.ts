@@ -64,6 +64,17 @@ export interface StockMovement {
   createdAt: string
 }
 
+export interface AuditEntry {
+  id: number
+  entityType: string
+  entityId: string
+  action: 'Created' | 'Updated' | 'Deleted'
+  /** JSON: the old and the new value of every field that changed. */
+  changes: string
+  userId: number | null
+  timestamp: string
+}
+
 export interface Product {
   id: number
   sku: string

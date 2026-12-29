@@ -29,6 +29,7 @@ export function fakeApi(answers: Record<string, Answer>) {
     'GET /api/products': paged(products),
     'GET /api/customers': paged(customers),
     'GET /api/suppliers': paged(suppliers),
+    'GET /api/invoices/discount-limit': { percent: 20 },
     ...answers,
   }
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {

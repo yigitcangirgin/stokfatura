@@ -185,7 +185,7 @@ public class DemoSeeder(
                     business ? 5 + random.Next(40) : 1 + random.Next(4),
                     DiscountPercent: business && random.Next(3) == 0 ? 5m : 0m))
                 .ToArray();
-            var invoice = await invoices.CreateAsync(new CreateInvoiceRequest(customer.Id, lines), users[Role.Sales]);
+            var invoice = await invoices.CreateAsync(new CreateInvoiceRequest(customer.Id, lines), users[Role.Sales], maxDiscountPercent: 5m);
 
             if (n is 6 or 17)
             {
