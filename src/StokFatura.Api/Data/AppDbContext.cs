@@ -74,6 +74,14 @@ public class AppDbContext(
             var result = await base.SaveChangesAsync(cancellationToken);
             foreach (var (entry, action, changes) in tracked)
             {
+                if (action == nameof(EntityState.Added))
+                {
+                    // Before the save, generated keys and the references to them were only placeholders.
+                    foreach (var key in entry.Properties.Where(p => p.Metadata.IsKey() || p.Metadata.IsForeignKey()))
+                    {
+                        changes[key.Metadata.Name] = new { old = (object?)null, @new = key.CurrentValue };
+                    }
+                }
                 var id = string.Join(",", entry.Metadata.FindPrimaryKey()!.Properties.Select(p => entry.Property(p.Name).CurrentValue));
                 AuditEntries.Add(NewAudit(entry.Metadata.ClrType.Name, id, action switch
                 {

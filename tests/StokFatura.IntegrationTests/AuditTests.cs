@@ -55,6 +55,24 @@ public class AuditTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Created_order_line_names_its_order()
+    {
+        var admin = await factory.AdminClientAsync();
+        var product = await TestData.CreateProductAsync(admin);
+        var supplier = await TestData.CreateSupplierAsync(admin);
+        var res = await admin.PostAsJsonAsync("/api/purchase-orders",
+            new { supplierId = supplier.Id, lines = new[] { new { productId = product.Id, quantity = 1m, unitCost = 10m } } });
+        res.EnsureSuccessStatusCode();
+        var orderId = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+
+        var page = await admin.GetFromJsonAsync<PagedResult<AuditEntryDto>>("/api/audit?entityType=PurchaseOrderLine", ApiFactory.Json);
+
+        var changes = JsonDocument.Parse(page!.Items.First().Changes).RootElement;
+        Assert.Equal(orderId, changes.GetProperty("PurchaseOrderId").GetProperty("new").GetInt32());
+        Assert.Equal(page.Items.First().EntityId, changes.GetProperty("Id").GetProperty("new").GetInt32().ToString());
+    }
+
+    [Fact]
     public async Task Password_hash_is_never_logged()
     {
         var admin = await factory.AdminClientAsync();
