@@ -29,7 +29,8 @@ docker compose up --build
 ```
 
 Open http://localhost:8080 and pick a role under "Ya da demo hesabıyla dene". The first start downloads
-SQL Server (about 1.5 GB) and loads demo data, so it takes a few minutes. The web app is in Turkish.
+SQL Server (about 1.5 GB) and loads demo data, so it takes a few minutes. The web app opens in
+Turkish; the EN button switches it to English.
 `docker compose down -v` removes everything, including the data.
 
 A short tour:
@@ -61,7 +62,8 @@ Do not deploy that file as it is. SQL Server's image is built for x64; ARM machi
   and users. Password hashes are never written.
 - **Web app.** An overview of sales and stock, and screens for the daily work: stock levels, purchase
   approval and invoices. Charts can be grouped, switched to another view or read as a table, and work
-  with the keyboard. A light and a dark theme, following the device until one is chosen. Purchase requests, goods receipt, cancellations and administration are API only for now.
+  with the keyboard. A light and a dark theme, following the device until one is chosen. Turkish and English, with the
+  numbers, dates and decimal mark of each; invoice documents stay Turkish. Purchase requests, goods receipt, cancellations and administration are API only for now.
 - **Reports.** Stock with critical items, sales by VAT rate, day, product and customer
   for a date range, purchases by supplier.
 
