@@ -5,7 +5,7 @@ namespace StokFatura.Api.Features.Stock;
 
 public record AdjustStockRequest(
     int ProductId,
-    [DecimalRange("-999999999", "999999999")] decimal Quantity,
+    [DecimalRange("-999999999", "999999999", 3)] decimal Quantity,
     [Required, MaxLength(200)] string Reason);
 
 public record StockRowDto(int ProductId, string Sku, string Name, decimal Quantity, decimal CriticalStockLevel, bool IsCritical, bool IsActive);

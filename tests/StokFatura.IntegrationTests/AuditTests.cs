@@ -24,7 +24,12 @@ public class AuditTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         (await admin.PutAsJsonAsync($"/api/products/{product.Id}", new
         {
-            product.Sku, product.Name, unit = "Piece", product.VatRate, salesPrice = 150m, product.CriticalStockLevel
+            product.Sku,
+            product.Name,
+            unit = "Piece",
+            product.VatRate,
+            salesPrice = 150m,
+            product.CriticalStockLevel
         })).EnsureSuccessStatusCode();
 
         var entries = await ReadAsync(admin, "Product", product.Id);
@@ -55,7 +60,10 @@ public class AuditTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var admin = await factory.AdminClientAsync();
         var res = await admin.PostAsJsonAsync("/api/users", new
         {
-            email = $"audit-{Guid.NewGuid():N}@example.com", fullName = "Denetim Test", password = "Audit-Passw0rd!", roles = new[] { "Sales" }
+            email = $"audit-{Guid.NewGuid():N}@example.com",
+            fullName = "Denetim Test",
+            password = "Audit-Passw0rd!",
+            roles = new[] { "Sales" }
         });
         var user = await res.Content.ReadFromJsonAsync<UserDto>(ApiFactory.Json);
 

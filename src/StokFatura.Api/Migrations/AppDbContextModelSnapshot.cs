@@ -524,6 +524,7 @@ namespace StokFatura.Api.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("SessionVersion")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.HasKey("Id");

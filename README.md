@@ -122,6 +122,11 @@ to the stock after delivery, and nothing moves when the system asks for reduced 
 
 **Optimistic concurrency.** Purchase orders carry a `rowversion`; two people changing the same order
 at once get `409` instead of silently overwriting each other.
+Replacing the lines of a draft always writes the order row too, so an edit cannot slip into an order that
+was sent for approval in the meantime, even when the total stays the same.
+
+**No silent rounding.** Quantities with more than three decimals and amounts with more than two are refused
+with 400. Rounded on save, a balance could drift away from the sum of its movements.
 
 **Audit in one place.** `AppDbContext.SaveChangesAsync` records changes for the audited entities in the
 same transaction as the change itself, so an audit row can never exist without its change or the other

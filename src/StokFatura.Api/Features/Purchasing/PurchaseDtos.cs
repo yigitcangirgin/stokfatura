@@ -9,10 +9,10 @@ namespace StokFatura.Api.Features.Purchasing;
 
 public record PurchaseLineRequest(
     int ProductId,
-    [DecimalRange("0.001", "999999999")] decimal Quantity,
-    [DecimalRange("0", "999999999")] decimal UnitCost);
+    [DecimalRange("0.001", "999999999", 3)] decimal Quantity,
+    [DecimalRange("0", "999999999", 2)] decimal UnitCost);
 
-public record SavePurchaseOrderRequest(int SupplierId, [Required, MinLength(1)] PurchaseLineRequest[] Lines) : IValidatableObject
+public record SavePurchaseOrderRequest(int SupplierId, [Lines] PurchaseLineRequest[] Lines) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
@@ -23,9 +23,9 @@ public record SavePurchaseOrderRequest(int SupplierId, [Required, MinLength(1)] 
     }
 }
 
-public record ReceiptLineRequest(int ProductId, [DecimalRange("0.001", "999999999")] decimal Quantity);
+public record ReceiptLineRequest(int ProductId, [DecimalRange("0.001", "999999999", 3)] decimal Quantity);
 
-public record ReceiptRequest([Required, MinLength(1)] ReceiptLineRequest[] Lines) : IValidatableObject
+public record ReceiptRequest([Lines] ReceiptLineRequest[] Lines) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {

@@ -110,7 +110,12 @@ public class DemoSeeder(
 
         static Product New(string sku, string name, Unit unit, int vat, decimal price, decimal critical) => new()
         {
-            Sku = sku, Name = name, Unit = unit, VatRate = vat, SalesPrice = price, CriticalStockLevel = critical
+            Sku = sku,
+            Name = name,
+            Unit = unit,
+            VatRate = vat,
+            SalesPrice = price,
+            CriticalStockLevel = critical
         };
     }
 

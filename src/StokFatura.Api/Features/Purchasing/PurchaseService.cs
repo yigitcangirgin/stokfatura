@@ -35,6 +35,9 @@ public class PurchaseService(AppDbContext db, StockService stock, TimeProvider c
         db.RemoveRange(order.Lines);
         order.Lines = [];
         await ApplyAsync(order, request);
+        // Only a write to the order row checks its version. Without one, new lines with the same total would
+        // slip into an order that was sent for approval in the meantime.
+        db.Entry(order).Property(o => o.Total).IsModified = true;
         await db.SaveChangesAsync();
         return order;
     }

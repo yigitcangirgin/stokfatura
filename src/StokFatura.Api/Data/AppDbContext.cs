@@ -24,7 +24,7 @@ public class AppDbContext(
             typeof(Invoice), typeof(User)
         ];
 
-    private static readonly HashSet<string> HiddenProperties = 
+    private static readonly HashSet<string> HiddenProperties =
         [nameof(User.PasswordHash), nameof(User.SessionVersion), nameof(PurchaseOrder.RowVersion)];
 
     private static readonly JsonSerializerOptions AuditJson = new() { Converters = { new JsonStringEnumConverter() } };
@@ -144,6 +144,8 @@ public class AppDbContext(
             e.Property(u => u.Email).HasMaxLength(200);
             e.HasIndex(u => u.Email).IsUnique();
             e.Property(u => u.FullName).HasMaxLength(100);
+            // Two changes at once must not both write the same next version.
+            e.Property(u => u.SessionVersion).IsConcurrencyToken();
             e.HasMany(u => u.Roles).WithOne().HasForeignKey(r => r.UserId);
         });
         b.Entity<UserRole>(e =>

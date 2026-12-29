@@ -7,11 +7,11 @@ namespace StokFatura.Api.Features.Invoicing;
 
 public record InvoiceLineRequest(
     int ProductId,
-    [DecimalRange("0.001", "999999999")] decimal Quantity,
-    [DecimalRange("0", "999999999")] decimal? UnitPrice = null,
-    [DecimalRange("0", "100")] decimal DiscountPercent = 0);
+    [DecimalRange("0.001", "999999999", 3)] decimal Quantity,
+    [DecimalRange("0", "999999999", 2)] decimal? UnitPrice = null,
+    [DecimalRange("0", "100", 2)] decimal DiscountPercent = 0);
 
-public record CreateInvoiceRequest(int CustomerId, [Required, MinLength(1)] InvoiceLineRequest[] Lines);
+public record CreateInvoiceRequest(int CustomerId, [Lines] InvoiceLineRequest[] Lines);
 
 public record InvoiceLineDto(
     int ProductId, string Description, Unit Unit, decimal Quantity, decimal UnitPrice, decimal DiscountPercent,

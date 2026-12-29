@@ -8,8 +8,8 @@ public record SaveProductRequest(
     [Required, MaxLength(200)] string Name,
     Unit Unit,
     [AllowedValues(1, 10, 20)] int VatRate,
-    [DecimalRange("0", "999999999")] decimal SalesPrice,
-    [DecimalRange("0", "999999999")] decimal CriticalStockLevel);
+    [DecimalRange("0", "999999999", 2)] decimal SalesPrice,
+    [DecimalRange("0", "999999999", 3)] decimal CriticalStockLevel);
 
 public record ProductDto(
     int Id, string Sku, string Name, Unit Unit, int VatRate,

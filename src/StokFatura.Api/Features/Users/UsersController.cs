@@ -92,6 +92,11 @@ public class UsersController(AppDbContext db, IPasswordHasher<User> hasher) : Co
     {
         var user = await Find(id);
         user.IsActive = active;
+        if (!active)
+        {
+            // Otherwise a token from before would work again once the account is opened.
+            user.SessionVersion++;
+        }
         await db.SaveChangesAsync();
         return NoContent();
     }

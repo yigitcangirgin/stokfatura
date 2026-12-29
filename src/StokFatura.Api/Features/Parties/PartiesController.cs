@@ -22,7 +22,7 @@ public abstract class PartiesController<T>(AppDbContext db) : ControllerBase whe
             var term = query.Search.Trim();
             parties = parties.Where(p => p.Title.Contains(term) || p.TaxNumber.Contains(term));
         }
-        return query.ToPageAsync(parties.OrderBy(p => p.Title), p => PartyDto.From(p));
+        return query.ToPageAsync(parties.OrderBy(p => p.Title).ThenBy(p => p.Id), p => PartyDto.From(p));
     }
 
     [HttpGet("{id:int}")]
