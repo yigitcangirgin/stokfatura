@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
 import { expect, test } from 'vitest'
 import type { Invoice, Role } from '../api/types'
-import { fakeApi, open, paged, problem, products, tonerOrder } from './app'
+import { customers, fakeApi, open, paged, problem, products, tonerOrder } from './app'
 
 const invoice: Invoice = {
   id: 26, number: 'MRP2026000000026', customerTitle: 'Spil Eğitim Kurumları A.Ş.', issuedAt: '2026-12-29T10:00:00+03:00',
@@ -18,6 +18,7 @@ const answers = {
   'GET /api/purchase-orders': paged([tonerOrder, { ...tonerOrder, id: 8 }]),
   'GET /api/purchase-orders/6': { ...tonerOrder, status: 'Ordered' },
   'GET /api/users': [{ id: 7, email: 'ayse@ornek.example', fullName: 'Ayşe Yıldız', isActive: true, roles: ['Purchasing'] }],
+  'GET /api/customers/2': customers[0],
   'GET /api/products/10': products[2],
   'GET /api/stock/10/movements': paged([
     { id: 2, type: 'Sale', quantity: -9, sourceType: 'Invoice', sourceId: 7, reason: null, createdAt: '2026-11-12T08:00:00Z' },
@@ -51,6 +52,8 @@ test.each<[string, string, Role[], string | RegExp]>([
   ['product', '/urun/10', ['Purchasing'], 'Satıştan kaldır'],
   ['users', '/kullanici', ['Admin'], 'Ayşe Yıldız'],
   ['user', '/kullanici/7', ['Admin'], 'Hesabı kapat'],
+  ['customers', '/musteri', ['Sales'], 'Spil Eğitim Kurumları A.Ş.'],
+  ['customer', '/musteri/2', ['Sales'], 'Pasif yap'],
   ['account', '/hesap', ['Sales'], 'Şifreyi göster'],
 ])('axe finds nothing wrong on the %s screen', async (_, path, roles, ready) => {
   fakeApi(answers)

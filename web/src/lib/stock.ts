@@ -48,5 +48,7 @@ export const chartRows = (rows: StockRow[]) =>
     .slice(0, 15)
 
 /** Upper-casing with Turkish rules keeps i/İ and ı/I apart. */
-export const matches = (item: { sku: string; name: string }, search: string) =>
-  `${item.sku} ${item.name}`.toLocaleUpperCase('tr').includes(search.trim().toLocaleUpperCase('tr'))
+export const contains = (text: string, search: string) =>
+  text.toLocaleUpperCase('tr').includes(search.trim().toLocaleUpperCase('tr'))
+
+export const matches = (item: { sku: string; name: string }, search: string) => contains(`${item.sku} ${item.name}`, search)

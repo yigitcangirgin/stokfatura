@@ -37,7 +37,12 @@ export function Invoices() {
             <p className="subtitle">{invoiceCount(invoices.data.totalCount)}{search && t(' bulundu', ' found')}</p>
           )}
         </div>
-        {hasRole(user, 'Sales') && <Link className="primary" to="/fatura/yeni">{t('Yeni fatura', 'New invoice')}</Link>}
+        {hasRole(user, 'Sales') && (
+          <div className="links">
+            <Link className="ghost" to="/musteri">{t('Müşteriler', 'Customers')}</Link>
+            <Link className="primary" to="/fatura/yeni">{t('Yeni fatura', 'New invoice')}</Link>
+          </div>
+        )}
       </div>
       <div className="bar">
         <input type="search" aria-label={t('Fatura numarası ara', 'Search by invoice number')} placeholder={t('Fatura numarası ara', 'Search by invoice number')} maxLength={100}

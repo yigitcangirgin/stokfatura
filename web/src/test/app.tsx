@@ -79,13 +79,13 @@ export const stock: StockRow[] = products.map((p) => ({
 }))
 
 export const customers: Party[] = [
-  { id: 2, title: 'Spil Eğitim Kurumları A.Ş.', taxNumber: '8462153905', address: 'Manisa', isActive: true },
-  { id: 9, title: 'Kapanan Firma', taxNumber: '1', address: 'Manisa', isActive: false },
+  { id: 2, title: 'Spil Eğitim Kurumları A.Ş.', taxNumber: '8462153905', address: 'Manisa', email: null, isActive: true },
+  { id: 9, title: 'Kapanan Firma', taxNumber: '1', address: 'Manisa', email: null, isActive: false },
 ]
 
 export const suppliers: Party[] = [
-  { id: 4, title: 'Marmara Toner', taxNumber: '1234567890', address: 'İzmir', isActive: true },
-  { id: 5, title: 'Eski Tedarikçi', taxNumber: '2', address: 'İzmir', isActive: false },
+  { id: 4, title: 'Marmara Toner', taxNumber: '1234567890', address: 'İzmir', email: null, isActive: true },
+  { id: 5, title: 'Eski Tedarikçi', taxNumber: '2', address: 'İzmir', email: null, isActive: false },
 ]
 
 export const tonerOrder: PurchaseOrder = {

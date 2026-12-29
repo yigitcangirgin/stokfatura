@@ -81,6 +81,7 @@ export interface Party {
   title: string
   taxNumber: string
   address: string
+  email: string | null
   isActive: boolean
 }
 

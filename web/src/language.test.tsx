@@ -4,7 +4,7 @@ import type { Role } from './api/types'
 import { distance } from './lib/stock'
 import { date, money, percent, quantity, rounded } from './lib/format'
 import { setLanguage } from './language'
-import { customers, fakeApi, open, paged, products, stock, tonerOrder } from './test/app'
+import { customers, fakeApi, open, paged, products, stock, suppliers, tonerOrder } from './test/app'
 
 const invoice = {
   id: 1, number: 'STF2026000000001', customerId: 2, customerTitle: 'Spil Eğitim Kurumları A.Ş.', status: 'Cancelled',
@@ -21,6 +21,8 @@ const answers = {
   'GET /api/invoices': paged([invoice]),
   'GET /api/invoices/1': invoice,
   'GET /api/products/10': products[2],
+  'GET /api/customers/2': customers[0],
+  'GET /api/suppliers/5': suppliers[1],
   'GET /api/users': [
     { id: 2, email: 'hakan@ornek.example', fullName: 'Hakan Öztürk', isActive: true, roles: ['Admin'] },
     { id: 7, email: 'ayse@ornek.example', fullName: 'Ayşe Yıldız', isActive: false, roles: ['Purchasing', 'Sales'] },
@@ -31,7 +33,7 @@ const answers = {
     [{ key: path.includes('Day') ? now.slice(0, 10) : '1', label: 'A4 Fotokopi Kağıdı', net: 290, invoiceCount: 1 }],
   'GET /api/reports/purchases-by-supplier': [{ supplierId: 1, title: 'Marmara Toner', total: 69000 }],
 }
-const data = JSON.stringify([answers, products, stock, customers])
+const data = JSON.stringify([answers, products, stock, customers, suppliers])
 
 /** Everything people can see or hear on the page, apart from numbers. */
 function texts() {
@@ -72,6 +74,13 @@ test.each<[path: string, role: Role | undefined, ready: string]>([
   ['/urun', 'Purchasing', 'Yeni ürün'],
   ['/urun/10', 'Purchasing', 'Satıştan kaldır'],
   ['/urun/yeni', 'Sales', 'Ürünleri yalnızca satın almacı ve yönetici değiştirebilir.'],
+  ['/musteri', 'Sales', 'Yeni müşteri'],
+  ['/musteri', 'Purchasing', 'Müşterileri yalnızca satışçı ve yönetici görebilir.'],
+  ['/musteri/yeni', 'Sales', 'Unvanı yaz.'],
+  ['/musteri/2', 'Sales', 'Pasif yap'],
+  ['/tedarikci', 'Purchasing', 'Yeni tedarikçi'],
+  ['/tedarikci', 'Sales', 'Tedarikçileri yalnızca satın almacı ve yönetici görebilir.'],
+  ['/tedarikci/5', 'Purchasing', 'Yeniden aktif yap'],
   ['/kullanici', 'Admin', 'Yeni kullanıcı'],
   ['/kullanici', 'Sales', 'Kullanıcıları yalnızca yönetici görebilir.'],
   ['/kullanici/yeni', 'Admin', 'İlk şifre'],

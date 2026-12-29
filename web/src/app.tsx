@@ -14,6 +14,7 @@ import { NewInvoice } from './screens/new-invoice'
 import { OrderDetail } from './screens/order-detail'
 import { OrderForm } from './screens/order-form'
 import { Orders } from './screens/orders'
+import { Parties, PartyEditor } from './screens/parties'
 import { ProductEditor, Products } from './screens/products'
 import { Stock } from './screens/stock'
 import { UserEditor, Users } from './screens/users'
@@ -63,6 +64,12 @@ export const routes: RouteObject[] = [
           { path: '/urun', element: <Products /> },
           { path: '/urun/yeni', element: <ProductEditor key="new" /> },
           { path: '/urun/:id', element: <ProductEditor key="edit" /> },
+          { path: '/musteri', element: <Parties key="customer" kind="customer" /> },
+          { path: '/musteri/yeni', element: <PartyEditor key="new-customer" kind="customer" /> },
+          { path: '/musteri/:id', element: <PartyEditor key="edit-customer" kind="customer" /> },
+          { path: '/tedarikci', element: <Parties key="supplier" kind="supplier" /> },
+          { path: '/tedarikci/yeni', element: <PartyEditor key="new-supplier" kind="supplier" /> },
+          { path: '/tedarikci/:id', element: <PartyEditor key="edit-supplier" kind="supplier" /> },
           { path: '/kullanici', element: <Users /> },
           { path: '/kullanici/yeni', element: <UserEditor key="new" /> },
           { path: '/kullanici/:id', element: <UserEditor key="edit" /> },

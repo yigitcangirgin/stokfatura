@@ -58,7 +58,12 @@ export function Orders() {
           <h1>{t('Satın alma siparişleri', 'Purchase orders')}</h1>
           {orders.data && <p className="subtitle">{t(`${orders.data.totalCount} sipariş`, plural(orders.data.totalCount, 'order'))}</p>}
         </div>
-        {buys && <Link className="primary" to="/siparis/yeni">{t('Yeni talep', 'New request')}</Link>}
+        {buys && (
+          <div className="links">
+            <Link className="ghost" to="/tedarikci">{t('Tedarikçiler', 'Suppliers')}</Link>
+            <Link className="primary" to="/siparis/yeni">{t('Yeni talep', 'New request')}</Link>
+          </div>
+        )}
       </div>
       <div className="bar">
         <Choice label={t('Hangi siparişler', 'Which orders')} options={filters} value={filter} onChange={(next) => setQuery({ filter: next, page: 1 })} />

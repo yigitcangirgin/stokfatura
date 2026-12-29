@@ -69,8 +69,8 @@ Do not deploy that file as it is. SQL Server's image is built for x64; ARM machi
   only the actions it may take, and the API checks them again. Charts can be grouped, switched to another view or read as a table, and work
   with the keyboard. A light and a dark theme, following the device until one is chosen. Turkish and English, with the
   numbers, dates and decimal mark of each; invoice documents stay Turkish. Administrators manage users, roles
-  and passwords, purchasers manage products, and everyone can change their own password. Suppliers and
-  customers, manual stock corrections and the audit log are API only for now.
+  and passwords, purchasers manage products and suppliers, salespeople manage customers, and everyone can change their own
+  password. Manual stock corrections and the audit log are API only for now.
 - **Reports.** Stock with critical items, sales by VAT rate, day, product and customer
   for a date range, purchases by supplier.
 
