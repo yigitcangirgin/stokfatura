@@ -271,6 +271,26 @@ public class PurchaseOrdersTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task List_filters_by_several_statuses()
+    {
+        var (buyer, supplierId, productId) = await SetupAsync();
+        var draft = await CreateAsync(buyer, supplierId, productId, 1m, 1m);
+        var cancelled = await CreateAsync(buyer, supplierId, productId, 1m, 1m);
+        await ActAsync(buyer, cancelled.Id, "cancel");
+        var ordered = await CreateAsync(buyer, supplierId, productId, 1m, 1m);
+        await ActAsync(buyer, ordered.Id, "submit");
+        await ActAsync(buyer, ordered.Id, "order");
+
+        var page = await buyer.GetFromJsonAsync<PagedResult<PurchaseOrderDto>>(
+            "/api/purchase-orders?status=Draft&status=Ordered&pageSize=100", ApiFactory.Json);
+
+        var ids = page!.Items.Select(o => o.Id).ToList();
+        Assert.Contains(draft.Id, ids);
+        Assert.Contains(ordered.Id, ids);
+        Assert.DoesNotContain(cancelled.Id, ids);
+    }
+
+    [Fact]
     public async Task Parallel_receipts_never_exceed_ordered_quantity()
     {
         var (buyer, supplierId, productId) = await SetupAsync();

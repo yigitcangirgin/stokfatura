@@ -1,18 +1,30 @@
+import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { get } from '../api/client'
+import { hasRole, useSession } from '../api/session'
 import type { Invoice } from '../api/types'
-import { Done, LoadStatus, PdfButton } from '../components'
-import { t, useLanguage } from '../language'
+import { Confirm, Done, LoadStatus, PdfButton, Problem } from '../components'
+import { t, useLanguage, type Text } from '../language'
 import { date, money, percent, quantity, unitName } from '../lib/format'
+import { useChange } from '../lib/useChange'
 import { useLoad } from '../lib/useLoad'
 import { Table } from '../table'
 import { Status } from './invoices'
 
+const ISSUED: Text = ['Fatura kesildi, stok düşüldü.', 'Invoice issued and stock reduced.']
+
 export function InvoiceDetail() {
   useLanguage()
   const { id = '' } = useParams()
+  return <Document key={id} id={id} />
+}
+
+function Document({ id }: { id: string }) {
+  const user = useSession()!
   const justIssued = useLocation().state === 'issued'
   const load = useLoad(() => get<Invoice>(`/api/invoices/${encodeURIComponent(id)}`), id)
+  const { change, message, locked } = useChange(load, justIssued ? ISSUED : undefined)
+  const [asking, setAsking] = useState(false)
   const invoice = load.data
 
   return (
@@ -24,7 +36,7 @@ export function InvoiceDetail() {
         {invoice && <PdfButton id={invoice.id} number={invoice.number} />}
       </div>
       <LoadStatus loads={[load]} bars={10} />
-      {justIssued && invoice && <Done>{t('Fatura kesildi, stok düşüldü.', 'Invoice issued and stock reduced.')}</Done>}
+      {message && invoice && (message.bad ? <Problem>{t(...message.text)}</Problem> : <Done>{t(...message.text)}</Done>)}
       {invoice && (
         <article className="card sheet" aria-label={t(`Fatura ${invoice.number}`, `Invoice ${invoice.number}`)}>
           {invoice.status === 'Cancelled' && (
@@ -51,6 +63,18 @@ export function InvoiceDetail() {
               rates={invoice.vatBreakdown.map((r) => ({ rate: r.rate, net: r.base, vat: r.vat }))} />
           </section>
         </article>
+      )}
+      {invoice?.status === 'Issued' && hasRole(user, 'Sales') && (
+        <section className="card decide" aria-label={t('Fatura iptali', 'Invoice cancellation')}>
+          <p className="mute">{t('Yanlış kesildiyse iptal et. Ürünler stoğa geri eklenir.', 'Cancel it if it was issued by mistake. The products go back to stock.')}</p>
+          <div><button className="ghost" disabled={locked} onClick={() => setAsking(true)}>{t('Faturayı iptal et', 'Cancel invoice')}</button></div>
+        </section>
+      )}
+      {asking && invoice && (
+        <Confirm title={t('Fatura iptal edilsin mi?', 'Cancel this invoice?')}
+          text={t(`${invoice.number} iptal edilir, ürünleri stoğa geri eklenir. Numara yeniden kullanılmaz. Bu geri alınamaz.`, `${invoice.number} is cancelled and its products go back to stock. The number is not used again. This cannot be undone.`)}
+          stay={t('Vazgeç', 'Keep it')} go={t('Evet, iptal et', 'Yes, cancel it')} onStay={() => setAsking(false)}
+          onGo={() => { setAsking(false); void change(`/api/invoices/${id}/cancel`, () => ['Fatura iptal edildi, ürünler stoğa geri eklendi.', 'The invoice was cancelled and its products are back in stock.']) }} />
       )}
     </div>
   )

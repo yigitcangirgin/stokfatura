@@ -10,6 +10,9 @@ import { InvoiceDetail } from './screens/invoice-detail'
 import { Invoices } from './screens/invoices'
 import { Login } from './screens/login'
 import { NewInvoice } from './screens/new-invoice'
+import { OrderDetail } from './screens/order-detail'
+import { OrderForm } from './screens/order-form'
+import { Orders } from './screens/orders'
 import { Stock } from './screens/stock'
 import { Shell } from './shell'
 
@@ -46,6 +49,10 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/ozet', element: <Suspense fallback={<Loading bars={9} />}><Overview /></Suspense> },
           { path: '/stok', element: <Stock /> },
+          { path: '/siparis', element: <Orders /> },
+          { path: '/siparis/yeni', element: <OrderForm key="new" /> },
+          { path: '/siparis/:id', element: <OrderDetail /> },
+          { path: '/siparis/:id/duzenle', element: <OrderForm key="edit" /> },
           { path: '/onay', element: <Approvals /> },
           { path: '/fatura', element: <Invoices /> },
           { path: '/fatura/yeni', element: <NewInvoice /> },

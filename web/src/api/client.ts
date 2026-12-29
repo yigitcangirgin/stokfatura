@@ -49,6 +49,9 @@ export const get = async <T>(path: string) => json<T>(await send(path))
 export const post = async <T>(path: string, body?: unknown, headers?: HeadersInit) =>
   json<T>(await send(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), headers }))
 
+export const put = async <T>(path: string, body: unknown) =>
+  json<T>(await send(path, { method: 'PUT', body: JSON.stringify(body) }))
+
 /** Reads every page of a list endpoint. */
 export async function getAll<T>(path: string): Promise<T[]> {
   const items: T[] = []

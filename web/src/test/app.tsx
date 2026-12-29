@@ -4,7 +4,7 @@ import { createMemoryRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { vi } from 'vitest'
 import { signIn } from '../api/session'
-import type { Customer, Product, PurchaseOrder, Role, Session, StockRow } from '../api/types'
+import type { Party, Product, PurchaseOrder, Role, Session, StockRow } from '../api/types'
 import { routes } from '../app'
 
 export interface Call {
@@ -28,6 +28,7 @@ export function fakeApi(answers: Record<string, Answer>) {
     'GET /api/stock': stock,
     'GET /api/products': paged(products),
     'GET /api/customers': paged(customers),
+    'GET /api/suppliers': paged(suppliers),
     ...answers,
   }
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
@@ -77,13 +78,18 @@ export const stock: StockRow[] = products.map((p) => ({
   criticalStockLevel: p.criticalStockLevel, isCritical: quantities[p.id]! < p.criticalStockLevel,
 }))
 
-export const customers: Customer[] = [
+export const customers: Party[] = [
   { id: 2, title: 'Spil Eğitim Kurumları A.Ş.', taxNumber: '8462153905', address: 'Manisa', isActive: true },
   { id: 9, title: 'Kapanan Firma', taxNumber: '1', address: 'Manisa', isActive: false },
 ]
 
+export const suppliers: Party[] = [
+  { id: 4, title: 'Marmara Toner', taxNumber: '1234567890', address: 'İzmir', isActive: true },
+  { id: 5, title: 'Eski Tedarikçi', taxNumber: '2', address: 'İzmir', isActive: false },
+]
+
 export const tonerOrder: PurchaseOrder = {
-  id: 6, supplierTitle: 'Marmara Toner', status: 'PendingApproval', total: 69000,
-  createdByUserId: 1, createdByName: 'Ayşe Yıldız', createdAt: '2026-11-18T09:00:00+03:00',
-  lines: [{ productId: 10, sku: 'TNR-85A', name: 'Uyumlu Toner 85A', unit: 'Piece', quantity: 150, unitCost: 460 }],
+  id: 6, supplierId: 4, supplierTitle: 'Marmara Toner', status: 'PendingApproval', total: 69000,
+  createdByUserId: 1, createdByName: 'Ayşe Yıldız', approvedByName: null, createdAt: '2026-11-18T09:00:00+03:00',
+  lines: [{ productId: 10, sku: 'TNR-85A', name: 'Uyumlu Toner 85A', unit: 'Piece', quantity: 150, unitCost: 460, receivedQuantity: 0 }],
 }

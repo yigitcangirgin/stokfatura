@@ -7,6 +7,7 @@ const icon = (paths: ReactNode) => () => (
 
 export const OverviewIcon = icon(<><rect x="3.5" y="3.5" width="17" height="7" rx="2" /><rect x="3.5" y="13.5" width="7" height="7" rx="2" /><rect x="13.5" y="13.5" width="7" height="7" rx="2" /></>)
 export const StockIcon = icon(<><path className="icon-bars" d="M5.5 19.5V5M12 19.5v-3M18.5 19.5V8" /><path className="icon-line" d="M2.5 13h19" /></>)
+export const OrderIcon = icon(<><path d="M4 8.2 12 4l8 4.2v7.6L12 20l-8-4.2z" /><path d="m4 8.2 8 4.2 8-4.2M12 12.4V20" /></>)
 export const ApprovalIcon = icon(<><rect x="4" y="3.5" width="16" height="17" rx="2.5" /><path d="m8.5 12.2 2.5 2.5 4.7-5.2" /></>)
 export const InvoiceIcon = icon(<><path d="M5.5 3.5h13v17l-3.25-2-3.25 2-3.25-2-3.25 2z" /><path d="M9 8.5h6M9 12.5h6" /></>)
 export const MoonIcon = icon(<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z" />)

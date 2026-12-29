@@ -16,6 +16,8 @@ const now = new Date().toISOString()
 const movement = { id: 1, type: 'Sale', quantity: -3, sourceType: 'Invoice', sourceId: 1, reason: null, createdAt: now }
 const answers = {
   'GET /api/purchase-orders': paged([tonerOrder, { ...tonerOrder, id: 7 }]),
+  'GET /api/purchase-orders/8': { ...tonerOrder, id: 8, status: 'Draft', createdByUserId: 2 },
+  'GET /api/purchase-orders/9': { ...tonerOrder, id: 9, status: 'PartiallyReceived', approvedByName: 'Hakan Öztürk' },
   'GET /api/invoices': paged([invoice]),
   'GET /api/invoices/1': invoice,
   'GET /api/products/10': products[2],
@@ -57,6 +59,12 @@ test.each<[path: string, role: Role | undefined, ready: string]>([
   ['/fatura/1', 'Sales', 'Genel toplam'],
   ['/fatura/yeni', 'Sales', 'Genel toplam'],
   ['/fatura/yeni', 'Warehouse', 'Faturalara dön'],
+  ['/siparis', 'Purchasing', '#7'],
+  ['/siparis/yeni', 'Purchasing', 'Toplam, KDV hariç'],
+  ['/siparis/yeni', 'Sales', 'Satın alma talebini yalnızca satın almacı açabilir.'],
+  ['/siparis/8/duzenle', 'Purchasing', 'Toplam, KDV hariç'],
+  ['/siparis/8', 'Purchasing', 'Düzenle'],
+  ['/siparis/9', 'Admin', 'Mal kabul'],
   ['/yok', 'Sales', 'Bu sayfa yok'],
 ])('every text on %s follows the language (%s)', async (path, role, ready) => {
   fakeApi(answers)

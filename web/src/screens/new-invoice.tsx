@@ -2,15 +2,15 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { get, getAll } from '../api/client'
 import { hasRole, useSession } from '../api/session'
-import type { Customer, Product, StockRow } from '../api/types'
-import { LoadStatus, Problem } from '../components'
+import type { Party, Product, StockRow } from '../api/types'
+import { Confirm, LoadStatus, Problem } from '../components'
 import { t, useLanguage, type Text } from '../language'
-import { decimalMark, money, percent, quantity, unitName } from '../lib/format'
+import { money, percent, quantity, typed, unitName } from '../lib/format'
 import { lineAmounts, parseDecimal, totals } from '../lib/invoice'
 import { describe } from '../lib/messages'
-import { matches } from '../lib/stock'
 import { useIssueInvoice } from '../lib/useIssueInvoice'
 import { useLoad } from '../lib/useLoad'
+import { ProductPicker } from '../product-picker'
 import { Table } from '../table'
 import { Summary } from './invoice-detail'
 
@@ -35,15 +35,13 @@ export function NewInvoice() {
 
 function Form() {
   const navigate = useNavigate()
-  const customers = useLoad(() => getAll<Customer>('/api/customers'), 'customers')
+  const customers = useLoad(() => getAll<Party>('/api/customers'), 'customers')
   const products = useLoad(() => getAll<Product>('/api/products'), 'products')
   const stock = useLoad(() => get<StockRow[]>('/api/stock'), 'stock')
 
   const [customerId, setCustomerId] = useState('')
   const [lines, setLines] = useState<Line[]>([])
-  const [search, setSearch] = useState('')
   const searchField = useRef<HTMLInputElement>(null)
-  const picker = useRef<HTMLDivElement>(null)
   const form = useRef<HTMLFieldSetElement>(null)
   /** The line whose quantity gets the focus once it is on the screen. A new object also refocuses the same line. */
   const [added, setAdded] = useState<{ productId: number }>()
@@ -97,7 +95,6 @@ function Form() {
   }
 
   const add = (product: Product) => {
-    setSearch('')
     setAdded({ productId: product.id })
     const existing = lines.find((line) => line.product.id === product.id)
     if (!existing) {
@@ -106,7 +103,7 @@ function Form() {
     }
     const amount = parseDecimal(existing.quantity, 3)
     if (amount !== null) {
-      change(product.id, { quantity: String(Math.round((amount + 1) * 1000) / 1000).replace('.', decimalMark()) })
+      change(product.id, { quantity: typed(Math.round((amount + 1) * 1000) / 1000) })
     }
   }
 
@@ -120,26 +117,11 @@ function Form() {
     })
   }
 
-  /** Arrow keys walk from the search field through the results and back, Escape closes them. */
-  const walk = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      setSearch('')
-      searchField.current?.focus()
-    }
-    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
-    if (step === 0) return
-    event.preventDefault()
-    const stops = [...picker.current!.querySelectorAll<HTMLElement>('input, .results button')]
-    stops[stops.indexOf(document.activeElement as HTMLElement) + step]?.focus()
-  }
   const toSearch = (event: KeyboardEvent) => {
     if (event.key === 'Enter') searchField.current?.focus()
   }
 
   const customer = customers.data?.find(({ id }) => String(id) === customerId)
-  const found = search.trim()
-    ? (products.data ?? []).filter((product) => product.isActive && matches(product, search)).slice(0, 8)
-    : []
 
   return (
     <>
@@ -161,29 +143,9 @@ function Form() {
                 </select>
               </label>
               {customer && <p className="customer">{t('Vergi no', 'Tax no.')} {customer.taxNumber}, {customer.address}</p>}
-              <div className="picker" ref={picker} onKeyDown={walk}>
-                <label className="field">
-                  {t('Ürün ekle', 'Add a product')}
-                  <input ref={searchField} type="search" placeholder={t('Ürün ya da kod ara', 'Search by product or code')} value={search}
-                    autoComplete="off" aria-describedby="picker-hint"
-                    onChange={(e) => setSearch(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) { e.preventDefault(); add(found[0]) } }} />
-                </label>
-                <p className="hidden" id="picker-hint">{t('Enter ilk sonucu ekler, ok tuşları sonuçlarda gezer.', 'Enter adds the first result, the arrow keys move through the results.')}</p>
-                {search.trim() && (
-                  <ul className="results">
-                    {found.map((product) => (
-                      <li key={product.id}>
-                        <button onClick={() => add(product)}>
-                          {product.name}
-                          <span>{product.sku}, {money(product.salesPrice)} TL, {t('stokta', 'in stock')} {quantity(stockOf(product))} {unitName(product.unit)}</span>
-                        </button>
-                      </li>
-                    ))}
-                    {found.length === 0 && <li className="empty">{t('Satışta böyle bir ürün yok.', 'No such product on sale.')}</li>}
-                  </ul>
-                )}
-              </div>
+              <ProductPicker products={products.data} field={searchField} onAdd={add}
+                none={t('Satışta böyle bir ürün yok.', 'No such product on sale.')}
+                detail={(product) => `${product.sku}, ${money(product.salesPrice)} TL, ${t('stokta', 'in stock')} ${quantity(stockOf(product))} ${unitName(product.unit)}`} />
               {rows.length === 0 ? <p className="empty">{t('Faturaya eklemek için ürün ara.', 'Search for a product to add it to the invoice.')}</p> : (
                 <Table rows={rows} id={({ line }) => line.product.id} columns={[
                   {
@@ -254,14 +216,10 @@ function Form() {
         </div>
       )}
       {blocker.state === 'blocked' && (
-        <div className="leave" role="alertdialog" aria-labelledby="leave-title">
-          <h2 id="leave-title">{t('Fatura kesilmiş olabilir', 'The invoice may have been issued')}</h2>
-          <p>{t('Çıkarsan yeni fatura kesmeden önce listeye bak.', 'If you leave, check the list before you issue a new invoice.')}</p>
-          <div className="actions">
-            <button className="primary" autoFocus onClick={() => blocker.reset()}>{t('Burada kal', 'Stay here')}</button>
-            <button className="ghost" onClick={() => blocker.proceed()}>{t('Yine de çık', 'Leave anyway')}</button>
-          </div>
-        </div>
+        <Confirm title={t('Fatura kesilmiş olabilir', 'The invoice may have been issued')}
+          text={t('Çıkarsan yeni fatura kesmeden önce listeye bak.', 'If you leave, check the list before you issue a new invoice.')}
+          stay={t('Burada kal', 'Stay here')} go={t('Yine de çık', 'Leave anyway')}
+          onStay={() => blocker.reset()} onGo={() => blocker.proceed()} />
       )}
     </>
   )

@@ -1,6 +1,9 @@
 import { ApiError } from '../api/client'
 import type { Text } from '../language'
 
+/** No answer, or one that does not tell whether the work was done. */
+export const isUnanswered = (error: unknown) => !(error instanceof ApiError) || error.status === 0 || error.status >= 500
+
 /** The API answers in English for its other clients, so the screens word their own messages. */
 export function describe(error: unknown): Text {
   if (error instanceof ApiError) {

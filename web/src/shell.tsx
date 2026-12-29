@@ -5,7 +5,7 @@ import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useOutletContext
 import { getAll } from './api/client'
 import { signOut, useSession } from './api/session'
 import type { PurchaseOrder, Role } from './api/types'
-import { ApprovalIcon, InvoiceIcon, OverviewIcon, StockIcon } from './icons'
+import { ApprovalIcon, InvoiceIcon, OrderIcon, OverviewIcon, StockIcon } from './icons'
 import { LanguageButton, t, useLanguage, type Text } from './language'
 import { useLoad, type Load } from './lib/useLoad'
 import { ThemeButton } from './theme'
@@ -62,6 +62,7 @@ export function Shell() {
         <nav aria-label={t('Ekranlar', 'Screens')}>
           <Tab to="/ozet"><OverviewIcon /><span>{t('Özet', 'Overview')}</span></Tab>
           <Tab to="/stok"><StockIcon /><span>{t('Stok', 'Stock')}</span></Tab>
+          <Tab to="/siparis"><OrderIcon /><span>{t('Sipariş', 'Orders')}</span></Tab>
           <Tab to="/onay">
             <ApprovalIcon />
             <span className="wide">{t('Satın alma onayı', 'Purchase approval')}</span>

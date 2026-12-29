@@ -16,12 +16,12 @@ public class PurchaseOrdersController(AppDbContext db, PurchaseService purchases
     private const string Approvers = "Admin,Approver";
 
     [HttpGet]
-    public async Task<PagedResult<PurchaseOrderDto>> List(PurchaseStatus? status, [FromQuery] PageQuery query)
+    public async Task<PagedResult<PurchaseOrderDto>> List([FromQuery] PurchaseStatus[]? status, [FromQuery] PageQuery query)
     {
         var orders = db.PurchaseOrders.AsNoTracking().Include(o => o.Lines).AsQueryable();
-        if (status is not null)
+        if (status is { Length: > 0 })
         {
-            orders = orders.Where(o => o.Status == status);
+            orders = orders.Where(o => status.Contains(o.Status));
         }
         var page = await query.ToPageAsync(orders.OrderByDescending(o => o.Id), o => o);
         return new PagedResult<PurchaseOrderDto>(

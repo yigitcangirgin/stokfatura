@@ -10,9 +10,9 @@ import { ThemeButton } from '../theme'
 
 /** Public accounts of the seeded demo database, also listed in the README. */
 const demoUsers: { role: Text; does: Text; name: string; email: string }[] = [
-  { role: ['Satın almacı', 'Purchaser'], does: ['Siparişleri izler', 'Follows the orders'], name: 'Ayşe Yıldız', email: 'satinalma@ornek-toptan.example' },
+  { role: ['Satın almacı', 'Purchaser'], does: ['Satın alma talebi açar', 'Requests purchases'], name: 'Ayşe Yıldız', email: 'satinalma@ornek-toptan.example' },
   { role: ['Onaylayan', 'Approver'], does: ['Siparişe karar verir', 'Decides on orders'], name: 'Hakan Öztürk', email: 'onay@ornek-toptan.example' },
-  { role: ['Depocu', 'Warehouse'], does: ['Stoğu izler', 'Watches the stock'], name: 'Emre Çelik', email: 'depo@ornek-toptan.example' },
+  { role: ['Depocu', 'Warehouse'], does: ['Gelen malı kaydeder', 'Records deliveries'], name: 'Emre Çelik', email: 'depo@ornek-toptan.example' },
   { role: ['Satışçı', 'Sales'], does: ['Fatura keser', 'Issues invoices'], name: 'Selin Aydın', email: 'satis@ornek-toptan.example' },
 ]
 const demoPassword = 'Demo-Passw0rd!'

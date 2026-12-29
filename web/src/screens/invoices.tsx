@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { get } from '../api/client'
 import { hasRole, useSession } from '../api/session'
 import type { Invoice, Paged } from '../api/types'
-import { LoadStatus } from '../components'
+import { LoadStatus, Pager } from '../components'
 import { plural, t, useLanguage, type Text } from '../language'
 import { date, money } from '../lib/format'
 import { useLoad } from '../lib/useLoad'
@@ -26,7 +26,6 @@ export function Invoices() {
   const [{ search, page }, setQuery] = useState({ search: '', page: 1 })
   const query = new URLSearchParams({ search, page: String(page), pageSize: String(PAGE_SIZE) }).toString()
   const invoices = useLoad(() => get<Paged<Invoice>>(`/api/invoices?${query}`), query)
-  const pages = Math.max(1, Math.ceil((invoices.data?.totalCount ?? 0) / PAGE_SIZE))
 
   return (
     <>
@@ -60,13 +59,7 @@ export function Invoices() {
                 { header: t('Toplam (TL)', 'Total (TL)'), right: true, cell: (invoice) => <b>{money(invoice.grandTotal)}<span className="narrow"> TL</span></b> },
               ]} />
           )}
-          {pages > 1 && (
-            <div className="pager">
-              <button className="ghost" disabled={page === 1} onClick={() => setQuery({ search, page: page - 1 })}>{t('Önceki', 'Previous')}</button>
-              <span>{page} / {pages}</span>
-              <button className="ghost" disabled={page >= pages} onClick={() => setQuery({ search, page: page + 1 })}>{t('Sonraki', 'Next')}</button>
-            </div>
-          )}
+          <Pager page={page} total={invoices.data.totalCount} size={PAGE_SIZE} onTurn={(next) => setQuery({ search, page: next })} />
         </section>
       )}
     </>

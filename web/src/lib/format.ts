@@ -26,6 +26,8 @@ export const percent = (value: number) => format().percent.format(value / 100)
 export const shortDate = (day: string, onlyMonth = false) => (onlyMonth ? format().month : format().day).format(new Date(day))
 
 export const decimalMark = () => t(',', '.')
+/** A number the way it is typed: without grouping, because "1.500" cannot be read back. */
+export const typed = (value: number) => String(value).replace('.', decimalMark())
 
 const units: Record<Unit, Text> = { Piece: ['adet', 'pcs'], Kg: ['kg', 'kg'], Box: ['kutu', 'box'] }
 export const unitName = (unit: Unit) => t(...units[unit])

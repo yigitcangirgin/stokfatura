@@ -66,7 +66,8 @@ export interface Product {
   isActive: boolean
 }
 
-export interface Customer {
+/** A customer or a supplier. */
+export interface Party {
   id: number
   title: string
   taxNumber: string
@@ -74,13 +75,18 @@ export interface Customer {
   isActive: boolean
 }
 
+export type PurchaseStatus =
+  | 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' | 'Ordered' | 'PartiallyReceived' | 'Received' | 'Closed' | 'Cancelled'
+
 export interface PurchaseOrder {
   id: number
+  supplierId: number
   supplierTitle: string
-  status: string
+  status: PurchaseStatus
   total: number
   createdByUserId: number
   createdByName: string
+  approvedByName: string | null
   createdAt: string
   lines: {
     productId: number
@@ -89,6 +95,7 @@ export interface PurchaseOrder {
     unit: Unit
     quantity: number
     unitCost: number
+    receivedQuantity: number
   }[]
 }
 

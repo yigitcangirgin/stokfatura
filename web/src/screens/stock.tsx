@@ -174,7 +174,7 @@ function AllProducts({ rows, selected, onPick }: Picking) {
 
 function source(movement: StockMovement) {
   if (movement.sourceType === 'Invoice') return <Link to={`/fatura/${movement.sourceId}`}>{t('Fatura', 'Invoice')}</Link>
-  if (movement.sourceType === 'PurchaseOrder') return t(`Sipariş #${movement.sourceId}`, `Order #${movement.sourceId}`)
+  if (movement.sourceType === 'PurchaseOrder') return <Link to={`/siparis/${movement.sourceId}`}>{t(`Sipariş #${movement.sourceId}`, `Order #${movement.sourceId}`)}</Link>
   return movement.reason
 }
 

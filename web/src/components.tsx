@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ApiError, download } from './api/client'
 import { AlertIcon, CheckIcon } from './icons'
 import { t } from './language'
@@ -43,6 +43,44 @@ export const Loading = ({ bars }: { bars: number }) => (
 export const Done = ({ children }: { children: string }) => (
   <p className="done confirmed" role="status"><CheckIcon />{children}</p>
 )
+
+export function Pager({ page, total, size, onTurn }: { page: number; total: number; size: number; onTurn: (page: number) => void }) {
+  const pages = Math.ceil(total / size)
+  if (pages <= 1) return null
+  return (
+    <div className="pager">
+      <button className="ghost" disabled={page === 1} onClick={() => onTurn(page - 1)}>{t('Önceki', 'Previous')}</button>
+      <span>{page} / {pages}</span>
+      <button className="ghost" disabled={page >= pages} onClick={() => onTurn(page + 1)}>{t('Sonraki', 'Next')}</button>
+    </div>
+  )
+}
+
+/** Asks before something that cannot be undone. The safe answer has the focus and is also what Escape means. */
+export function Confirm({ title, text, stay, go, onStay, onGo }: {
+  title: string
+  text: string
+  stay: string
+  go: string
+  onStay: () => void
+  onGo: () => void
+}) {
+  const [before] = useState(() => document.activeElement)
+  useEffect(() => () => {
+    if (before instanceof HTMLElement) before.focus()
+  }, [before])
+  return (
+    <div className="leave" role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-text"
+      onKeyDown={(e) => { if (e.key === 'Escape') onStay() }}>
+      <h2 id="leave-title">{title}</h2>
+      <p id="leave-text">{text}</p>
+      <div className="actions">
+        <button className="primary" autoFocus onClick={onStay}>{stay}</button>
+        <button className="ghost" onClick={onGo}>{go}</button>
+      </div>
+    </div>
+  )
+}
 
 export function PdfButton({ id, number }: { id: number; number: string }) {
   const [state, setState] = useState<{ busy: boolean; error?: unknown }>({ busy: false })

@@ -208,3 +208,30 @@ test('a cancelled invoice says so on top', async () => {
   expect(await screen.findByText('Bu fatura iptal edildi.')).toBeInTheDocument()
   expect(screen.getByText(/İptal tarihi: 30 Aralık 2026/)).toBeInTheDocument()
 })
+
+test('cancelling an invoice asks first, then shows that the stock is back', async () => {
+  let now: Invoice = invoice
+  const { posts } = fakeApi({
+    'GET /api/invoices/26': () => now,
+    'POST /api/invoices/26/cancel': () => (now = { ...invoice, status: 'Cancelled', cancelledAt: '2026-12-30T10:00:00+03:00' }),
+  })
+  const { user } = open('/fatura/26', 'Sales')
+  await user.click(await screen.findByRole('button', { name: 'Faturayı iptal et' }))
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Numara yeniden kullanılmaz. Bu geri alınamaz.')
+  await user.click(screen.getByRole('button', { name: 'Vazgeç' }))
+  expect(posts()).toHaveLength(0)
+
+  await user.click(screen.getByRole('button', { name: 'Faturayı iptal et' }))
+  await user.click(screen.getByRole('button', { name: 'Evet, iptal et' }))
+  expect(await screen.findByText('Fatura iptal edildi, ürünler stoğa geri eklendi.')).toBeInTheDocument()
+  expect(await screen.findByText('Bu fatura iptal edildi.')).toBeInTheDocument()
+  expect(posts()).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: 'Faturayı iptal et' })).toBeNull()
+})
+
+test('only sales can cancel an invoice', async () => {
+  fakeApi({ 'GET /api/invoices/26': invoice })
+  open('/fatura/26', 'Approver')
+  await screen.findByRole('button', { name: 'PDF indir' })
+  expect(screen.queryByRole('button', { name: 'Faturayı iptal et' })).toBeNull()
+})
