@@ -7,6 +7,7 @@ import { signOut, useSession } from './api/session'
 import type { PurchaseOrder, Role } from './api/types'
 import { ApprovalIcon, InvoiceIcon, OverviewIcon, StockIcon } from './icons'
 import { useLoad, type Load } from './lib/useLoad'
+import { ThemeButton } from './theme'
 
 const motion = () => import('./motion').then((file) => file.default)
 
@@ -71,6 +72,7 @@ export function Shell() {
           {user.fullName}
           <span>{user.roles.map((role) => roleName[role]).join(', ')}</span>
         </div>
+        <ThemeButton />
         <button className="link" onClick={signOut}>Çıkış</button>
       </header>
       <main id="icerik" ref={main} tabIndex={-1}>

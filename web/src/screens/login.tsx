@@ -5,6 +5,7 @@ import { sessionHasExpired, signIn, useSession } from '../api/session'
 import type { Session } from '../api/types'
 import { Problem } from '../components'
 import { describe } from '../lib/messages'
+import { ThemeButton } from '../theme'
 
 /** Public accounts of the seeded demo database, also listed in the README. */
 const demoUsers = [
@@ -54,7 +55,7 @@ export function Login() {
       </section>
       <main className="login-panel">
         <div className="login-box">
-          <h2>Giriş yap</h2>
+          <div className="heading"><h2>Giriş yap</h2><ThemeButton /></div>
           {sessionHasExpired() && <p className="info" role="status">Oturumun doldu, yeniden giriş yap.</p>}
           <form onSubmit={onSubmit}>
             <label>E-posta<input name="email" type="email" autoComplete="username" required /></label>
