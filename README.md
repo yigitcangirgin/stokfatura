@@ -57,7 +57,7 @@ Do not deploy that file as it is. SQL Server's image is built for x64; ARM machi
   and nobody can approve their own request. Rejected orders can be reopened, edited and resubmitted.
 - **Stock.** Every change is a stock movement (receipt, sale, cancellation, manual adjustment).
   The balance can never go below zero, even when requests arrive at the same time.
-- **Invoices.** Per-line discount, VAT calculated on the rounded net amount of each line, gapless
+- **Invoices.** Per-line discount with a limit for salespeople, VAT calculated on the rounded net amount of each line, gapless
   numbering (`MRP2026000000001`), safe retries with an `Idempotency-Key` header, and whole-invoice
   cancellation that puts the stock back.
 - **Documents.** UBL-TR style XML (`/api/invoices/{id}/ubl`) and a PDF (`/api/invoices/{id}/pdf`).
@@ -69,8 +69,8 @@ Do not deploy that file as it is. SQL Server's image is built for x64; ARM machi
   only the actions it may take, and the API checks them again. Charts can be grouped, switched to another view or read as a table, and work
   with the keyboard. A light and a dark theme, following the device until one is chosen. Turkish and English, with the
   numbers, dates and decimal mark of each; invoice documents stay Turkish. Administrators manage users, roles
-  and passwords, purchasers manage products and suppliers, salespeople manage customers, and everyone can change their own
-  password. Manual stock corrections and the audit log are API only for now.
+  and passwords, purchasers manage products and suppliers, salespeople manage customers, the warehouse corrects
+  balances after a count, and everyone can change their own password. Administrators also read the change log.
 - **Reports.** Stock with critical items, sales by VAT rate, day, product and customer
   for a date range, purchases by supplier.
 
@@ -103,6 +103,10 @@ then, its transaction notices that it lost the key and rolls back.
 The invoice screen relies on this: if the connection drops while an invoice is being issued, the form
 locks and can only repeat the same request with the same key, so a second invoice cannot appear.
 That state machine lives in one hook, `web/src/lib/useIssueInvoice.ts`, and not in the screen.
+
+**A discount limit without a way around it.** A salesperson may sell at most 20 % below the list price
+(`Invoicing:MaxSalesDiscountPercent`); administrators have no limit. The API compares the final price with the
+list price, so a lower unit price does not get past it, and the invoice screen asks the API for the limit.
 
 **One origin.** The API serves the built web app, so there is no CORS setup and one address to open.
 The access token lives in `sessionStorage`: it ends with the browser tab, but a script injected into the
@@ -147,7 +151,8 @@ on its own.
 - RFC 7807 problem details for every error
 - QuestPDF (Community licence) for PDF output
 - React 19, TypeScript, Vite and React Router, with plain CSS; visx for the charts and Motion for animation
-- xUnit unit tests and integration tests against a real SQL Server; Vitest and Testing Library for the web app
+- xUnit unit tests and integration tests against a real SQL Server; Vitest and Testing Library for the web app,
+  Playwright for the way through all roles
 - GitHub Actions CI with a SQL Server service container
 
 ## Project layout
@@ -214,12 +219,16 @@ The development settings use LocalDB. Change `ConnectionStrings:Default` to use 
 ```bash
 dotnet test
 cd web && npm test
+npm run e2e   # needs the app from `docker compose up` and changes its demo data
 ```
 
 Integration tests create a throwaway database per test class and drop it afterwards. They use LocalDB
 by default; set `STOKFATURA_TEST_SQL` to point them at another SQL Server
 (e.g. `Server=localhost,1433;User Id=sa;Password=...;TrustServerCertificate=True`). CI runs the same
 suite against SQL Server 2022 in a container.
+
+The end-to-end tests drive the installed Google Chrome through the running app: a purchase that three people
+handle, a sale with its discount limit and PDF, and every main screen at 320 px. `E2E_URL` points them at another address.
 
 ## Out of scope
 
