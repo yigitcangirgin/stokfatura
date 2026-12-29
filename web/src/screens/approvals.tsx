@@ -3,10 +3,10 @@ import { useSearchParams } from 'react-router'
 import { ApiError, get, post } from '../api/client'
 import { hasRole, useSession } from '../api/session'
 import type { PurchaseOrder, StockRow } from '../api/types'
-import { Done, LoadStatus } from '../components'
+import { Done, LoadStatus, Problem } from '../components'
 import { date, money, quantity, unitName } from '../lib/format'
 import { describe } from '../lib/messages'
-import { barHeight, LINE } from '../lib/stock'
+import { barHeight, distance, LINE } from '../lib/stock'
 import { useLoad } from '../lib/useLoad'
 import { usePendingOrders } from '../shell'
 import { Table } from '../table'
@@ -28,8 +28,8 @@ export function Approvals() {
           : pending.length > 0 ? `${pending.length} sipariş karar bekliyor`
           : 'Onay bekleyen sipariş yok'}
       </h1>
-      {message && (message.bad ? <p className="note" role="alert">{message.text}</p> : <Done>{message.text}</Done>)}
-      <LoadStatus loads={[orders]} />
+      {message && (message.bad ? <Problem>{message.text}</Problem> : <Done>{message.text}</Done>)}
+      <LoadStatus loads={[orders]} bars={8} />
       {orders.data && pending.length === 0 && (
         <p className="empty">Onay sınırını aşan yeni bir talep açılınca burada görünür.</p>
       )}
@@ -39,7 +39,7 @@ export function Approvals() {
             <button key={order.id} aria-pressed={order === selected}
               onClick={() => { setParams({ siparis: String(order.id) }, { replace: true }); setMessage(undefined) }}>
               <strong>#{order.id} {order.supplierTitle}</strong>
-              <span>{money(order.total)} TL</span>
+              <span>{money(order.total)} TL, {order.createdByName}</span>
             </button>
           ))}
         </div>
@@ -77,9 +77,9 @@ function Order({ order, onSettled }: { order: PurchaseOrder; onSettled: (text: s
   }
 
   return (
-    <div className="split">
+    <div className={order.lines.length > 1 ? 'split several' : 'split'}>
       <section className="card pad">
-        <p>Sipariş #{order.id}, {date(order.createdAt)}</p>
+        <p className="mute">Sipariş #{order.id}, {date(order.createdAt)}</p>
         <p className="big">{money(order.total)} TL</p>
         <p className="mute">KDV hariç. Onay sınırını aştığı için burada.</p>
         <dl>
@@ -92,18 +92,21 @@ function Order({ order, onSettled }: { order: PurchaseOrder; onSettled: (text: s
           { header: 'Birim fiyat', right: true, cell: (line) => money(line.unitCost) },
           { header: 'Tutar', right: true, cell: (line) => <b>{money(line.quantity * line.unitCost)}</b> },
         ]} />
-        <div className="actions">
-          {!hasRole(user, 'Approver') ? <p className="info">Kararı yalnızca onaylayan verebilir.</p>
-            : order.createdByUserId === user.userId ? <p className="info">{OWN_ORDER}</p>
-            : (
-              <>
-                <button className="primary" disabled={busy} onClick={() => decide('approve')}>Onayla</button>
-                <button className="ghost" disabled={busy} onClick={() => decide('reject')}>Reddet</button>
-              </>
-            )}
-        </div>
       </section>
       <StockEffect order={order} />
+      <section className="card decide" aria-label="Karar">
+        {!hasRole(user, 'Approver') ? <p>Kararı yalnızca onaylayan verebilir.</p>
+          : order.createdByUserId === user.userId ? <p>{OWN_ORDER}</p>
+          : (
+            <>
+              <p className="mute">Onaylarsan satın almacı siparişi verebilir. Reddedersen talep ona geri döner.</p>
+              <div>
+                <button className="ghost" disabled={busy} onClick={() => decide('reject')}>Reddet</button>
+                <button className="primary" disabled={busy} onClick={() => decide('approve')}>Onayla</button>
+              </div>
+            </>
+          )}
+      </section>
     </div>
   )
 }
@@ -113,21 +116,33 @@ function StockEffect({ order }: { order: PurchaseOrder }) {
   return (
     <section className="card pad">
       <h2>Onaylarsan stok ne olur?</h2>
-      <LoadStatus loads={[stock]} />
+      <p className="mute">Çubuklarda çizginin üstünde ölçek sıkıştırılmıştır.</p>
+      <LoadStatus loads={[stock]} bars={6} />
       {stock.data && order.lines.map((line) => {
         const row = stock.data!.find((r) => r.productId === line.productId)
         if (!row) return null
         const critical = row.criticalStockLevel
+        const unit = unitName[line.unit]
+        if (critical === 0) {
+          return (
+            <div key={line.productId} className="effect">
+              <h3>{line.name}</h3>
+              <p>Bugün {quantity(row.quantity)}, mal gelince {quantity(row.quantity + line.quantity)} {unit}. Bu ürünün stok çizgisi yok.</p>
+            </div>
+          )
+        }
         return (
           <div key={line.productId} className="effect">
             <h3>{line.name}</h3>
+            <p>
+              <Position amount={row.quantity} critical={critical} label="Bugün" unit={unit} />{' '}
+              <Position amount={row.quantity + line.quantity} critical={critical} label="Mal gelince" unit={unit} />
+            </p>
             <div className="tanks">
               <Tank label="Bugün" amount={row.quantity} critical={critical} />
               <Tank label="Mal gelince" amount={row.quantity + line.quantity} from={row.quantity} critical={critical} />
             </div>
-            <p className="mute">
-              {critical > 0 ? `Turuncu çizgi: ${quantity(critical)} ${unitName[line.unit]}.` : 'Bu ürünün stok çizgisi yok.'}
-            </p>
+            <p className="mute">Turuncu çizgi: {quantity(critical)} {unit}.</p>
           </div>
         )
       })}
@@ -135,9 +150,18 @@ function StockEffect({ order }: { order: PurchaseOrder }) {
   )
 }
 
+/** The same facts as the bars, in words: "Bugün çizginin 3 adet altında." */
+function Position({ label, amount, critical, unit }: { label: string; amount: number; critical: number; unit: string }) {
+  return (
+    <span className={amount < critical ? 'gap low-text' : ''}>
+      {label} {amount === critical ? 'tam çizgide' : `çizginin ${distance(amount, critical, unit)}`}.
+    </span>
+  )
+}
+
 /** With `from`, the bar grows from that amount, which shows what the order adds. */
 function Tank({ label, amount, critical, from = amount }: { label: string; amount: number; critical: number; from?: number }) {
-  const height = critical > 0 ? barHeight(amount, critical) : 0
+  const height = barHeight(amount, critical)
   const start = height > 0 ? barHeight(from, critical) / height : 1
   return (
     <div>
@@ -145,7 +169,7 @@ function Tank({ label, amount, critical, from = amount }: { label: string; amoun
         <b>{quantity(amount)}</b>
         <div className="tank-area">
           <i className={start < 1 ? 'grows' : ''} style={{ height: `${height * 100}%`, '--from': start }} />
-          {critical > 0 && <div className="line" style={{ bottom: `${LINE * 100}%` }} />}
+          <div className="line" style={{ bottom: `${LINE * 100}%` }} />
         </div>
       </div>
       <p className="caption">{label}</p>

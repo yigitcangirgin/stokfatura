@@ -32,19 +32,20 @@ function sorted<T>(rows: T[], columns: Column<T>[], { header, descending }: Sort
  * A table on wide screens. On phones every row becomes a small block with its labels, so nothing has to be
  * scrolled sideways. That layout makes browsers forget the table semantics, hence the explicit roles.
  */
-export function Table<T>({ columns, rows, id, rowClass, className, sortedBy = '' }: {
+export function Table<T>({ columns, rows, id, rowClass, className, sortedBy = '', label }: {
   columns: Column<T>[]
   rows: T[]
   id: (row: T) => string | number
   rowClass?: (row: T) => string
   /** Names a phone layout in styles.css, for lists that need less room than labelled blocks. */
   className?: string
+  label?: string
   /** Header of the column that is sorted at first. */
   sortedBy?: string
 }) {
   const [sorting, setSorting] = useState<Sorting>({ header: sortedBy, descending: false })
   return (
-    <table role="table" className={className}>
+    <table role="table" className={className} aria-label={label}>
       <thead role="rowgroup">
         <tr role="row">
           {columns.map(({ header, right, quiet, sort }) => {

@@ -64,3 +64,18 @@ test('a link opens its own order', async () => {
   open('/onay?siparis=6', 'Approver')
   expect(await screen.findByText(/^Sipariş #6,/)).toBeInTheDocument()
 })
+
+test('says in words what the order does to the stock', async () => {
+  fakeApi({ 'GET /api/purchase-orders': paged([tonerOrder]) })
+  open('/onay', 'Approver')
+  expect(await screen.findByText('Bugün çizginin 3 adet altında.')).toBeInTheDocument()
+  expect(screen.getByText('Mal gelince çizginin 147 adet üstünde.')).toBeInTheDocument()
+})
+
+test('a product without a line gets the numbers and no empty chart', async () => {
+  const line = { productId: 14, sku: 'DRG-OFS-12', name: 'Ofis Yönetimi Dergisi', unit: 'Piece' as const, quantity: 10, unitCost: 60 }
+  fakeApi({ 'GET /api/purchase-orders': paged([{ ...tonerOrder, lines: [line] }]) })
+  open('/onay', 'Approver')
+  expect(await screen.findByText('Bugün 40, mal gelince 50 adet. Bu ürünün stok çizgisi yok.')).toBeInTheDocument()
+  expect(screen.queryByText('Mal gelince')).toBeNull()
+})

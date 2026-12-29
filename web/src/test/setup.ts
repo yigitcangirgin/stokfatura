@@ -5,6 +5,7 @@ import { signOut } from '../api/session'
 
 // jsdom does not scroll.
 window.scrollTo = () => {}
+Element.prototype.scrollIntoView = () => {}
 
 afterEach(() => {
   cleanup()

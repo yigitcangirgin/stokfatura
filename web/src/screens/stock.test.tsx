@@ -69,3 +69,37 @@ test('a failed load can be tried again', async () => {
   await user.click(retry)
   expect(await screen.findByRole('heading', { name: '1 ürün stok çizgisinin altında' })).toBeInTheDocument()
 })
+
+const names = () => within(screen.getByRole('table', { name: 'Bütün ürünler' })).getAllByRole('row').slice(1)
+  .map((row) => within(row).getByRole('button').textContent)
+
+test('the table starts with what is closest to its line and sorts by any column', async () => {
+  fakeApi(answers)
+  const { user } = open('/stok', 'Warehouse')
+  const byLine = await screen.findByRole('columnheader', { name: 'Çizgiye göre' })
+  expect(byLine).toHaveAttribute('aria-sort', 'ascending')
+  expect(names()[0]).toBe('Uyumlu Toner 85A')
+  expect(names().at(-1)).toBe('Ofis Yönetimi Dergisi')
+
+  await user.click(screen.getByRole('button', { name: 'Stokta' }))
+  expect(byLine).toHaveAttribute('aria-sort', 'none')
+  expect(names().at(-1)).toBe('A4 Fotokopi Kağıdı')
+  await user.click(screen.getByRole('button', { name: 'Stokta' }))
+  expect(screen.getByRole('columnheader', { name: 'Stokta' })).toHaveAttribute('aria-sort', 'descending')
+  expect(names()[0]).toBe('A4 Fotokopi Kağıdı')
+})
+
+test.each([
+  ['far above the list, picking goes to it', -900, true],
+  ['next to the list, the focus stays where it is', 80, false],
+])('with the detail %s', async (_, top, moves) => {
+  fakeApi(answers)
+  const { user } = open('/stok', 'Warehouse')
+  const row = await screen.findByRole('button', { name: 'A4 Fotokopi Kağıdı' })
+  screen.getByRole('group', { name: 'Uyumlu Toner 85A' }).getBoundingClientRect = () => ({ top }) as DOMRect
+
+  await user.click(row)
+  const detail = screen.getByRole('group', { name: 'A4 Fotokopi Kağıdı' })
+  if (moves) expect(detail).toHaveFocus()
+  else expect(row).toHaveFocus()
+})

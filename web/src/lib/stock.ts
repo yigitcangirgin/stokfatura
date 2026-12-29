@@ -1,4 +1,5 @@
 import type { StockRow } from '../api/types'
+import { quantity as format } from './format'
 
 /** Height of the stock line as a share of the chart height. */
 export const LINE = 0.27
@@ -20,6 +21,12 @@ export function barHeight(quantity: number, critical: number): number {
 /** How close the stock is to its line: below 1 is under it. Products without a line come last. */
 export const closeness = (row: StockRow) =>
   row.criticalStockLevel > 0 ? row.quantity / row.criticalStockLevel : Infinity
+
+/** "5 altında", or "5 adet altında" where the unit is known. */
+export function distance(quantity: number, critical: number, unit = ''): string {
+  if (quantity === critical) return 'tam çizgide'
+  return [format(Math.abs(quantity - critical)), unit, quantity < critical ? 'altında' : 'üstünde'].filter(Boolean).join(' ')
+}
 
 /** The 15 products closest to (or furthest below) their line. Without a critical level there is no line. */
 export const chartRows = (rows: StockRow[]) =>

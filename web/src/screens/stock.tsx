@@ -4,7 +4,7 @@ import { get } from '../api/client'
 import type { Paged, Product, StockMovement, StockRow } from '../api/types'
 import { LoadStatus } from '../components'
 import { date, money, quantity, unitName } from '../lib/format'
-import { barHeight, chartRows, closeness, LINE, matches } from '../lib/stock'
+import { barHeight, chartRows, closeness, distance, LINE, matches } from '../lib/stock'
 import { useLoad } from '../lib/useLoad'
 import { usePendingOrders } from '../shell'
 import { Table } from '../table'
@@ -119,7 +119,7 @@ function AllProducts({ rows, selected, onPick }: Picking) {
   return (
     <section className="card pad">
       <h2>Bütün ürünler</h2>
-      <Table className="stock-list" rows={rows} id={(row) => row.productId} sortedBy="Çizgiye göre" rowClass={(row) => (row.productId === selected ? 'selected' : '')}
+      <Table label="Bütün ürünler" className="stock-list" rows={rows} id={(row) => row.productId} sortedBy="Çizgiye göre" rowClass={(row) => (row.productId === selected ? 'selected' : '')}
         columns={[
           { header: 'Kod', sort: (row) => row.sku, cell: (row) => row.sku },
           { header: 'Ürün', heading: true, sort: (row) => row.name, cell: (row) => <button className="link" aria-pressed={row.productId === selected} onClick={() => onPick(row.productId)}>{row.name}</button> },
@@ -128,7 +128,7 @@ function AllProducts({ rows, selected, onPick }: Picking) {
             row.criticalStockLevel > 0 ? <><span className="narrow">çizgi </span>{quantity(row.criticalStockLevel)}</> : 'çizgi yok'
           ) },
           { header: 'Çizgiye göre', right: true, sort: closeness, cell: (row) => (
-            <span className={row.isCritical ? 'low-text' : 'mute'}>{row.criticalStockLevel > 0 ? distance(row) : '–'}</span>
+            <span className={row.isCritical ? 'low-text' : 'mute'}>{row.criticalStockLevel > 0 ? distance(row.quantity, row.criticalStockLevel) : '–'}</span>
           ) },
         ]} />
     </section>
@@ -148,12 +148,6 @@ function source(movement: StockMovement) {
   return movement.reason
 }
 
-/** "5 altında", or "5 adet altında" where the unit is known. */
-function distance({ quantity: inStock, criticalStockLevel: line }: StockRow, unit = '') {
-  if (inStock === line) return 'tam çizgide'
-  return [quantity(Math.abs(inStock - line)), unit, inStock < line ? 'altında' : 'üstünde'].filter(Boolean).join(' ')
-}
-
 function Detail({ row }: { row: StockRow }) {
   const product = useLoad(() => get<Product>(`/api/products/${row.productId}`), 'product')
   const movements = useLoad(
@@ -169,7 +163,7 @@ function Detail({ row }: { row: StockRow }) {
         <p className="amount"><b className="big">{quantity(row.quantity)}</b> {unit}</p>
         {row.criticalStockLevel > 0 && product.data && (
           <p className={row.isCritical ? 'gap low-text' : 'gap'}>
-            {row.quantity === row.criticalStockLevel ? 'Tam çizgide' : `Çizginin ${distance(row, unit)}`}
+            {row.quantity === row.criticalStockLevel ? 'Tam çizgide' : `Çizginin ${distance(row.quantity, row.criticalStockLevel, unit)}`}
           </p>
         )}
         <dl>
