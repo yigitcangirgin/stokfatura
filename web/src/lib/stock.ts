@@ -17,11 +17,15 @@ export function barHeight(quantity: number, critical: number): number {
   return Math.min(LINE + (1 - LINE) * (Math.log(ratio) / Math.log(MAX_RATIO)), 1)
 }
 
+/** How close the stock is to its line: below 1 is under it. Products without a line come last. */
+export const closeness = (row: StockRow) =>
+  row.criticalStockLevel > 0 ? row.quantity / row.criticalStockLevel : Infinity
+
 /** The 15 products closest to (or furthest below) their line. Without a critical level there is no line. */
 export const chartRows = (rows: StockRow[]) =>
   rows
     .filter((row) => row.criticalStockLevel > 0)
-    .sort((a, b) => a.quantity / a.criticalStockLevel - b.quantity / b.criticalStockLevel)
+    .sort((a, b) => closeness(a) - closeness(b))
     .slice(0, 15)
 
 /** Upper-casing with Turkish rules keeps i/İ and ı/I apart. */
