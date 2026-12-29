@@ -51,7 +51,8 @@ Do not deploy that file as it is. SQL Server's image is built for x64; ARM machi
   A token stops working on the next request once its user is deactivated, gets other roles or a new
   password.
 - **Master data.** Products (VAT rate 1/10/20 %, critical stock level), suppliers and customers with
-  VKN/TCKN check-digit validation.
+  VKN/TCKN check-digit validation. A TCKN is a personal identity number, so only `Admin` and `Sales` can read
+  customers, and only `Admin` and `Purchasing` can read suppliers.
 - **Purchasing.** Draft → submit → approval → order → goods receipt (partial or full) → close.
   Orders under 50,000 TL (excluding VAT) are approved automatically; larger ones need an approver,
   and nobody can approve their own request. Rejected orders can be reopened, edited and resubmitted.

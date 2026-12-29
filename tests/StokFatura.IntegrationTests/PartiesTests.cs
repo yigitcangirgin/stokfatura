@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using StokFatura.Api.Common;
 using StokFatura.Api.Features.Parties;
 using StokFatura.Api.Features.Users;
 
@@ -102,16 +101,22 @@ public class PartiesTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Forbidden, deactivate.StatusCode);
     }
 
-    [Fact]
-    public async Task Any_role_can_list_customers()
+    [Theory]
+    [InlineData("customers", Role.Sales)]
+    [InlineData("suppliers", Role.Purchasing)]
+    public async Task Only_the_roles_that_work_with_them_can_read_tax_and_identity_numbers(string path, Role allowed)
     {
-        var sales = await factory.ClientAsAsync(Role.Sales);
-        (await sales.PostAsJsonAsync("/api/customers", NewParty("9876543217", "Liste Müşterisi"))).EnsureSuccessStatusCode();
-        var warehouse = await factory.ClientAsAsync(Role.Warehouse);
+        var admin = await factory.AdminClientAsync();
+        var party = await TestData.CreatePartyAsync(admin, $"/api/{path}", TestData.NewVkn(), "Gizli Firma");
 
-        var page = await warehouse.GetFromJsonAsync<PagedResult<PartyDto>>("/api/customers?search=Liste", ApiFactory.Json);
+        foreach (var role in Enum.GetValues<Role>())
+        {
+            var client = await factory.ClientAsAsync(role);
+            var expected = role == Role.Admin || role == allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden;
 
-        Assert.Single(page!.Items);
+            Assert.Equal(expected, (await client.GetAsync($"/api/{path}")).StatusCode);
+            Assert.Equal(expected, (await client.GetAsync($"/api/{path}/{party.Id}")).StatusCode);
+        }
     }
 
     [Fact]

@@ -3,12 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StokFatura.Api.Common;
 using StokFatura.Api.Data;
-using StokFatura.Api.Features.Users;
 
 namespace StokFatura.Api.Features.Parties;
 
+/// <summary>Some tax numbers are the identity numbers of people, so only the roles that work with a list can read it.</summary>
 [ApiController]
-[Authorize]
 public abstract class PartiesController<T>(AppDbContext db) : ControllerBase where T : class, IParty, new()
 {
     private string Name => typeof(T).Name;
@@ -29,7 +28,6 @@ public abstract class PartiesController<T>(AppDbContext db) : ControllerBase whe
     public async Task<PartyDto> Get(int id) => PartyDto.From(await Find(id));
 
     [HttpPost]
-    [RequireWriteRole]
     public async Task<ActionResult<PartyDto>> Create(SavePartyRequest request)
     {
         var party = new T();
@@ -40,7 +38,6 @@ public abstract class PartiesController<T>(AppDbContext db) : ControllerBase whe
     }
 
     [HttpPut("{id:int}")]
-    [RequireWriteRole]
     public async Task<ActionResult<PartyDto>> Update(int id, SavePartyRequest request)
     {
         var party = await Find(id);
@@ -51,11 +48,9 @@ public abstract class PartiesController<T>(AppDbContext db) : ControllerBase whe
     }
 
     [HttpPost("{id:int}/deactivate")]
-    [RequireWriteRole]
     public Task<IActionResult> Deactivate(int id) => SetActive(id, false);
 
     [HttpPost("{id:int}/activate")]
-    [RequireWriteRole]
     public Task<IActionResult> Activate(int id) => SetActive(id, true);
 
     private async Task<IActionResult> SetActive(int id, bool active)
@@ -84,9 +79,9 @@ public abstract class PartiesController<T>(AppDbContext db) : ControllerBase whe
 }
 
 [Route("api/suppliers")]
-[WriteRoles(Role.Admin, Role.Purchasing)]
+[Authorize(Roles = "Admin,Purchasing")]
 public class SuppliersController(AppDbContext db) : PartiesController<Supplier>(db);
 
 [Route("api/customers")]
-[WriteRoles(Role.Admin, Role.Sales)]
+[Authorize(Roles = "Admin,Sales")]
 public class CustomersController(AppDbContext db) : PartiesController<Customer>(db);
