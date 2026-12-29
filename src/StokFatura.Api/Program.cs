@@ -99,6 +99,11 @@ if (seeding)
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+if (!app.Environment.IsDevelopment())
+{
+    // Only sent over HTTPS, and never for localhost.
+    app.UseHsts();
+}
 
 app.MapOpenApi();
 if (app.Environment.IsDevelopment())

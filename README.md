@@ -65,7 +65,7 @@ Do not deploy that file as it is. SQL Server's image is built for x64; ARM machi
 - **Audit log.** Old and new values for every change to products, parties, purchase orders, invoices
   and users. Password hashes are never written.
 - **Web app.** An overview of sales and stock, and screens for the daily work: stock levels, purchase
-  requests and orders, approval, goods receipt, and invoices with their cancellation. Each role sees
+  requests and orders, approval, goods receipt, and invoices with their cancellation. Orders are found by number or supplier, invoices by number or customer. Each role sees
   only the actions it may take, and the API checks them again. Charts can be grouped, switched to another view or read as a table, and work
   with the keyboard. A light and a dark theme, following the device until one is chosen. Turkish and English, with the
   numbers, dates and decimal mark of each; invoice documents stay Turkish. Administrators manage users, roles
@@ -118,16 +118,22 @@ apart carry a stable `code` next to the title, for example `insufficient_stock`.
 
 **Sign-in.** An unknown email costs the same work as a wrong password, so timing does not reveal who has
 an account, and the app refuses to start with a signing key under 32 bytes. One address gets 20 login attempts per minute, then `429`. The counter is in memory, so
-it is per instance, and behind a reverse proxy the forwarded address has to be configured first.
+it is per instance; see [Deployment](#deployment) for running behind a reverse proxy.
 
 **One line, one colour.** Orange is reserved for the stock line, what is below it and the count of waiting
 work. Motion explains something or is absent: bars rise once, the approval bar grows from today's stock
 to the stock after delivery, and nothing moves when the system asks for reduced motion.
 
-**Optimistic concurrency.** Purchase orders carry a `rowversion`; two people changing the same order
-at once get `409` instead of silently overwriting each other.
+**Nobody overwrites what they have not seen.** Products, customers, suppliers and purchase orders carry a
+`rowversion`, which the API returns as `version`. A client that sends it back gets `409` with the code
+`stale_version` if the record has changed since, instead of undoing someone else's work. The web app sends it when it
+saves a card, when an approver decides, so a decision is always about the amounts on the screen, and with a
+goods receipt, so a repeated request cannot count the same delivery twice. The field is optional for other clients.
 Replacing the lines of a draft always writes the order row too, so an edit cannot slip into an order that
 was sent for approval in the meantime, even when the total stays the same.
+
+**There is always an administrator.** Nobody can remove their own rights, but two administrators could
+remove each other's at the same moment. Those changes take a lock, and the one that would leave nobody is refused.
 
 **No silent rounding.** Quantities with more than three decimals and amounts with more than two are refused
 with 400. Rounded on save, a balance could drift away from the sum of its movements.
@@ -201,6 +207,25 @@ Demo users (password `Demo-Passw0rd!`):
 | `yonetici@ornek-toptan.example` | Admin |
 
 The development settings use LocalDB. Change `ConnectionStrings:Default` to use another server.
+
+## Deployment
+
+`compose.yaml` is a demo. For a real installation:
+
+- **Secrets.** Set your own `ConnectionStrings__Default`, `Jwt__Key` (32 random bytes or more), `Admin__Email`
+  and `Admin__Password` as environment variables. Leave out the `seed` step and the `VITE_DEMO` build argument.
+- **HTTPS.** Put the app behind a reverse proxy that ends TLS and set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`.
+  The app then sees the visitor's address, which the login limit counts by, and sends `Strict-Transport-Security`.
+  Set it only when the app cannot be reached except through the proxy, because anyone else could fake those headers.
+- **Health.** `GET /health` checks the database too; point the monitoring at it.
+- **Backups.** Everything is in the database. Schedule a backup, copy it to another machine and try a restore now
+  and then. With the containers of this repository:
+
+```bash
+docker compose exec db sh -c '/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$MSSQL_SA_PASSWORD" \
+  -Q "BACKUP DATABASE restockline TO DISK = '"'/var/opt/mssql/data/restockline.bak'"' WITH INIT, CHECKSUM"'
+docker compose cp db:/var/opt/mssql/data/restockline.bak .
+```
 
 ## Demo flow in Swagger
 
