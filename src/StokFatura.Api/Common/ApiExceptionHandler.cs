@@ -28,7 +28,13 @@ public class ApiExceptionHandler(IProblemDetailsService problems) : IExceptionHa
         }
 
         var problem = new ProblemDetails { Status = status, Title = title };
-        if (exception is ConflictException { Code: { } code })
+        var code = exception switch
+        {
+            ConflictException e => e.Code,
+            DbUpdateConcurrencyException => ErrorCodes.StaleVersion,
+            _ => null
+        };
+        if (code is not null)
         {
             problem.Extensions["code"] = code;
         }

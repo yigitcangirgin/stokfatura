@@ -49,6 +49,15 @@ test('a code that is taken keeps what was typed', async () => {
   expect(screen.getByLabelText('Kod')).toHaveValue('TNR-85A')
 })
 
+test('a product changed by someone else in the meantime is not written over', async () => {
+  const { calls } = fakeApi({ 'GET /api/products/1': paper, 'PUT /api/products/1': () => problem(409, '', 'stale_version') })
+  const { user } = open('/urun/1', 'Purchasing')
+  await user.type(await screen.findByLabelText('Ürün adı'), ' 80 g')
+  await user.click(button('Kaydet'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Sen açtıktan sonra bu kaydı başkası değiştirmiş.')
+  expect(calls.find((call) => call.method === 'PUT')!.body).toMatchObject({ version: paper.version })
+})
+
 test('a product goes off sale and back', async () => {
   let now: Product = paper
   const { posts } = fakeApi({

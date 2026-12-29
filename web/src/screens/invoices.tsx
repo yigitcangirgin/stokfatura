@@ -45,14 +45,14 @@ export function Invoices() {
         )}
       </div>
       <div className="bar">
-        <input type="search" aria-label={t('Fatura numarası ara', 'Search by invoice number')} placeholder={t('Fatura numarası ara', 'Search by invoice number')} maxLength={100}
+        <input type="search" aria-label={t('Fatura ara', 'Search invoices')} placeholder={t('Fatura no ya da müşteri ara', 'Search by number or customer')} maxLength={100}
           value={search} onChange={(e) => setQuery({ search: e.target.value, page: 1 })} />
       </div>
       <LoadStatus loads={[invoices]} bars={14} />
       {invoices.data && (
         <section className="card pad">
           {invoices.data.items.length === 0 ? (
-            <p className="empty">{search ? t('Bu numarayla fatura bulunamadı.', 'No invoice has this number.') : t('Henüz fatura kesilmemiş.', 'No invoices yet.')}</p>
+            <p className="empty">{search ? t('Aramana uyan fatura yok.', 'No matching invoices.') : t('Henüz fatura kesilmemiş.', 'No invoices yet.')}</p>
           ) : (
             <Table className="invoice-list" rows={invoices.data.items} id={(invoice) => invoice.id}
               rowClass={(invoice) => (invoice.status === 'Cancelled' ? 'cancelled' : '')}

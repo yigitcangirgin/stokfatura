@@ -43,10 +43,10 @@ export function Orders() {
   useLanguage()
   const user = useSession()!
   const buys = hasRole(user, 'Purchasing')
-  const [{ filter, page }, setQuery] = useState<{ filter: keyof typeof filters; page: number }>(
-    () => ({ filter: !buys && hasRole(user, 'Warehouse') ? 'waiting' : 'open', page: 1 }))
+  const [{ filter, search, page }, setQuery] = useState<{ filter: keyof typeof filters; search: string; page: number }>(
+    () => ({ filter: !buys && hasRole(user, 'Warehouse') ? 'waiting' : 'open', search: '', page: 1 }))
   const query = new URLSearchParams([
-    ...statuses[filter].map((status) => ['status', status]), ['page', String(page)], ['pageSize', String(PAGE_SIZE)],
+    ...statuses[filter].map((status) => ['status', status]), ...(search.trim() ? [['search', search.trim()]] : []), ['page', String(page)], ['pageSize', String(PAGE_SIZE)],
   ]).toString()
   const orders = useLoad(() => get<Paged<PurchaseOrder>>(`/api/purchase-orders?${query}`), query)
 
@@ -66,13 +66,15 @@ export function Orders() {
         )}
       </div>
       <div className="bar">
-        <Choice label={t('Hangi siparişler', 'Which orders')} options={filters} value={filter} onChange={(next) => setQuery({ filter: next, page: 1 })} />
+        <input type="search" aria-label={t('Sipariş ara', 'Search orders')} placeholder={t('Sipariş no ya da tedarikçi ara', 'Search by number or supplier')} maxLength={100}
+          value={search} onChange={(e) => setQuery({ filter, search: e.target.value, page: 1 })} />
+        <Choice label={t('Hangi siparişler', 'Which orders')} options={filters} value={filter} onChange={(next) => setQuery({ filter: next, search, page: 1 })} />
       </div>
       <LoadStatus loads={[orders]} bars={8} />
       {orders.data && (
         <section className={orders.loading ? 'card pad stale' : 'card pad'}>
           {orders.data.items.length === 0 ? (
-            <p className="empty">{filter === 'waiting' ? t('Gelmesi beklenen mal yok.', 'No goods are on their way.') : t('Burada sipariş yok.', 'No orders here.')}</p>
+            <p className="empty">{search.trim() ? t('Aramana uyan sipariş yok. “Tümü” seçeneğinde biten siparişler de aranır.', 'No matching orders. Choose “All” to search finished orders too.') : filter === 'waiting' ? t('Gelmesi beklenen mal yok.', 'No goods are on their way.') : t('Burada sipariş yok.', 'No orders here.')}</p>
           ) : (
             <Table className="invoice-list" rows={orders.data.items} id={(order) => order.id} columns={[
               { header: t('Sipariş', 'Order'), heading: true, cell: (order) => <Link to={`/siparis/${order.id}`}>#{order.id}</Link> },
@@ -82,7 +84,7 @@ export function Orders() {
               { header: t('Toplam (TL)', 'Total (TL)'), right: true, cell: (order) => <b>{money(order.total)}<span className="narrow"> TL</span></b> },
             ]} />
           )}
-          <Pager page={page} total={orders.data.totalCount} size={PAGE_SIZE} onTurn={(next) => setQuery({ filter, page: next })} />
+          <Pager page={page} total={orders.data.totalCount} size={PAGE_SIZE} onTurn={(next) => setQuery({ filter, search, page: next })} />
         </section>
       )}
     </>

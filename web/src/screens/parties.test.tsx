@@ -56,7 +56,16 @@ test('a supplier is changed at its own address', async () => {
   expect(await screen.findByText('Marmara Toner A.Ş. kaydedildi.')).toBeInTheDocument()
   expect(at()).toBe('/tedarikci')
   expect(calls.find((call) => call.method === 'PUT')!.body)
-    .toEqual({ title: 'Marmara Toner A.Ş.', taxNumber: '1234567890', address: 'İzmir', email: 'eski@ornek.example' })
+    .toEqual({ title: 'Marmara Toner A.Ş.', taxNumber: '1234567890', address: 'İzmir', email: 'eski@ornek.example', version: 'v4' })
+})
+
+test('a change by someone else in the meantime is not written over', async () => {
+  fakeApi({ 'GET /api/customers/2': spil, 'PUT /api/customers/2': () => problem(409, '', 'stale_version') })
+  const { user } = open('/musteri/2', 'Sales')
+  await user.type(await screen.findByLabelText('Adres'), ' Merkez')
+  await user.click(button('Kaydet'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Sen açtıktan sonra bu kaydı başkası değiştirmiş.')
+  expect(screen.getByLabelText('Adres')).toHaveValue('Manisa Merkez')
 })
 
 test('a tax number that is taken keeps what was typed', async () => {

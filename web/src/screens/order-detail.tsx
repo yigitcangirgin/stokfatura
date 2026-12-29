@@ -68,7 +68,7 @@ function Order({ id }: { id: string }) {
           <Receipt key={order.lines.map((line) => line.receivedQuantity).join()} order={order} locked={locked}
             onReceive={(lines) => act('receipts', ({ status }) => (status === 'Received'
               ? ['Mal kabul kaydedildi, stok arttı. Siparişin tamamı geldi.', 'Receipt recorded and stock increased. The whole order has arrived.']
-              : ['Mal kabul kaydedildi, stok arttı. Kalan ürünler bekleniyor.', 'Receipt recorded and stock increased. The rest is still expected.']), { lines })} />
+              : ['Mal kabul kaydedildi, stok arttı. Kalan ürünler bekleniyor.', 'Receipt recorded and stock increased. The rest is still expected.']), { lines, version: order.version })} />
           <Steps order={order} locked={locked} act={act} />
         </>
       )}

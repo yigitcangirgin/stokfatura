@@ -25,7 +25,8 @@ public record SavePurchaseOrderRequest(int SupplierId, [Lines] PurchaseLineReque
 
 public record ReceiptLineRequest(int ProductId, [DecimalRange("0.001", "999999999", 3)] decimal Quantity);
 
-public record ReceiptRequest([Lines] ReceiptLineRequest[] Lines) : IValidatableObject
+/// <param name="Version">The order as the client saw it. A repeat of the same receipt then gets 409.</param>
+public record ReceiptRequest([Lines] ReceiptLineRequest[] Lines, byte[]? Version = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
@@ -42,7 +43,7 @@ public record PurchaseOrderLineDto(
 public record PurchaseOrderDto(
     int Id, int SupplierId, string SupplierTitle, PurchaseStatus Status, decimal Total,
     int CreatedByUserId, string CreatedByName, int? ApprovedByUserId, string? ApprovedByName,
-    DateTimeOffset CreatedAt, List<PurchaseOrderLineDto> Lines)
+    DateTimeOffset CreatedAt, byte[] Version, List<PurchaseOrderLineDto> Lines)
 {
     /// <summary>Maps orders with the names behind their ids, reading each referenced table once.</summary>
     public static async Task<List<PurchaseOrderDto>> FromAsync(AppDbContext db, IReadOnlyCollection<PurchaseOrder> orders)
@@ -61,6 +62,7 @@ public record PurchaseOrderDto(
             o.CreatedByUserId, users[o.CreatedByUserId],
             o.ApprovedByUserId, o.ApprovedByUserId is { } approver ? users[approver] : null,
             o.CreatedAt,
+            o.RowVersion,
             o.Lines.Select(l => new PurchaseOrderLineDto(
                 l.ProductId, products[l.ProductId].Sku, products[l.ProductId].Name, products[l.ProductId].Unit,
                 l.Quantity, l.UnitCost, l.ReceivedQuantity)).ToList())).ToList();

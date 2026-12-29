@@ -35,5 +35,5 @@ export function useChange<T>(load: Load<T>, first?: Text) {
 
 const failure = (error: unknown): Text =>
   isUnanswered(error) ? ['Yanıt gelmedi, işlem yapılmış olabilir. Tekrar denemeden önce son duruma bak.', 'No answer came, so it may have been done. Check the current state before you try again.']
-  : error instanceof ApiError && error.status === 409 ? ['İşlem yapılmadı. Kayıt bu arada değişmiş, son durumu yüklendi.', 'Nothing was done. The record had changed, so its current state was loaded.']
+  : error instanceof ApiError && error.status === 409 && error.code !== 'inactive' ? ['İşlem yapılmadı. Kayıt bu arada değişmiş, son durumu yüklendi.', 'Nothing was done. The record had changed, so its current state was loaded.']
   : describe(error)

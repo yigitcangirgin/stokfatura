@@ -44,6 +44,18 @@ public class AppDbContext(
     public void AddAudit(string entityType, object entityId, string action, Dictionary<string, object?> changes) =>
         AuditEntries.Add(NewAudit(entityType, entityId.ToString()!, action, changes));
 
+    /// <summary>
+    /// Makes the next save fail with 409 when the row is no longer the one the client saw. A client that sends no
+    /// version is only protected against changes during its own request.
+    /// </summary>
+    public void ExpectVersion(object entity, byte[]? version)
+    {
+        if (version is not null)
+        {
+            Entry(entity).Property(nameof(PurchaseOrder.RowVersion)).OriginalValue = version;
+        }
+    }
+
     /// <summary>Ends the open sessions of the user. The audit log says that the password changed, not to what.</summary>
     public void SetPassword(User user, string hash)
     {
@@ -169,6 +181,7 @@ public class AppDbContext(
             e.Property(p => p.Unit).HasConversion<string>().HasMaxLength(10);
             e.Property(p => p.SalesPrice).HasPrecision(18, 2);
             e.Property(p => p.CriticalStockLevel).HasPrecision(18, 3);
+            e.Property(p => p.RowVersion).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("CK_Products_VatRate", "[VatRate] IN (1, 10, 20)"));
         });
         b.Entity<StockBalance>(e =>
@@ -260,6 +273,7 @@ public class AppDbContext(
     {
         b.Entity<T>(e =>
         {
+            e.Property(x => x.RowVersion).IsRowVersion();
             e.Property(p => p.Title).HasMaxLength(200);
             e.Property(p => p.TaxNumber).HasMaxLength(11);
             e.HasIndex(p => p.TaxNumber).IsUnique();

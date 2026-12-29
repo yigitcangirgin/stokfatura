@@ -29,7 +29,7 @@ test('rejecting calls reject', async () => {
   })
   const { user } = open('/onay', 'Approver')
   await user.click(await screen.findByRole('button', { name: 'Reddet' }))
-  await waitFor(() => expect(posts()[0]?.path).toBe('/api/purchase-orders/6/reject'))
+  await waitFor(() => expect(posts()[0]?.path).toBe('/api/purchase-orders/6/reject?version=AAAA%2B6%3D'))
 })
 
 test('nobody decides on their own order, not even an admin', async () => {

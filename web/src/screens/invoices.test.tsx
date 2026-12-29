@@ -149,18 +149,18 @@ test('only sales can issue', async () => {
   expect(screen.queryByRole('link', { name: 'Yeni fatura' })).toBeNull()
 })
 
-test('the list searches by number and turns pages', async () => {
+test('the list searches by number or customer and turns pages', async () => {
   const { calls } = fakeApi({ 'GET /api/invoices': { ...paged([invoice]), totalCount: 25 } })
   const { user } = open('/fatura', 'Sales')
   await user.click(await screen.findByRole('button', { name: 'Sonraki' }))
   expect(await screen.findByText('2 / 2')).toBeInTheDocument()
-  await user.type(screen.getByLabelText('Fatura numarası ara'), '26')
+  await user.type(screen.getByLabelText('Fatura ara'), '26')
   await waitFor(() => expect(calls.at(-1)!.path).toBe('/api/invoices?search=26&page=1&pageSize=20'))
 })
 
-test('the PDF is fetched with the token', async () => {
+test('the PDF and the XML are fetched with the token', async () => {
   const { calls } = fakeApi({
-    'GET /api/invoices/26': invoice, 'GET /api/invoices/26/pdf': () => new Response('%PDF'),
+    'GET /api/invoices/26': invoice, 'GET /api/invoices/26/pdf': () => new Response('%PDF'), 'GET /api/invoices/26/ubl': () => new Response('<Invoice/>'),
   })
   URL.createObjectURL = () => 'blob:pdf'
   URL.revokeObjectURL = () => {}
@@ -168,6 +168,8 @@ test('the PDF is fetched with the token', async () => {
   await user.click(await screen.findByRole('button', { name: 'PDF indir' }))
   await waitFor(() => expect(calls.at(-1)!.path).toBe('/api/invoices/26/pdf'))
   expect(calls.at(-1)!.headers.get('Authorization')).toBe('Bearer token')
+  await user.click(await screen.findByRole('button', { name: 'XML indir' }))
+  await waitFor(() => expect(calls.at(-1)!.path).toBe('/api/invoices/26/ubl'))
 })
 
 test('a missing invoice says so', async () => {

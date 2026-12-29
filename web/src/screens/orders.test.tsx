@@ -35,6 +35,20 @@ test('the list opens with open orders, for the warehouse with those that bring g
   await waitFor(() => expect(calls.at(-1)!.path).toBe('/api/purchase-orders?page=1&pageSize=20'))
 })
 
+test('orders are searched by number or supplier within the chosen kind', async () => {
+  const { calls } = fakeApi({ 'GET /api/purchase-orders': (call: { path: string }) => paged(call.path.includes('search') ? [] : [order('Ordered')]) })
+  const { user } = open('/siparis', 'Warehouse')
+  await user.type(await screen.findByLabelText('Sipariş ara'), 'toner')
+  expect(await screen.findByText(/Aramana uyan sipariş yok/)).toBeInTheDocument()
+  expect(calls.at(-1)!.path).toBe('/api/purchase-orders?status=Ordered&status=PartiallyReceived&search=toner&page=1&pageSize=20')
+})
+
+test('a draft with something no longer in use says what to do', async () => {
+  const { user } = openOrder(order('Draft'), 'Purchasing', { submit: () => problem(409, '', 'inactive') })
+  await user.click(await screen.findByRole('button', { name: 'Gönder' }))
+  expect(await screen.findByText(/artık kullanımda değil/)).toBeInTheDocument()
+})
+
 test('a request is saved once as a draft and then opened', async () => {
   const { posts } = fakeApi({ 'POST /api/purchase-orders': order('Draft'), 'GET /api/purchase-orders/9': order('Draft') })
   const { user, at } = open('/siparis/yeni', 'Purchasing')
@@ -150,7 +164,7 @@ test('a receipt starts with what is still expected and refuses more', async () =
   await user.dblClick(button('Mal kabulü kaydet'))
   expect(await screen.findByText(/Kalan ürünler bekleniyor/)).toBeInTheDocument()
   expect(posts()).toHaveLength(1)
-  expect(posts()[0]!.body).toEqual({ lines: [{ productId: 1, quantity: 100 }] })
+  expect(posts()[0]!.body).toEqual({ lines: [{ productId: 1, quantity: 100 }], version: tonerOrder.version })
   await waitFor(() => expect(screen.getByLabelText('Gelen A4 Fotokopi Kağıdı miktarı')).toHaveValue('50'))
 })
 

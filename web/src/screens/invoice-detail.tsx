@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import { get } from '../api/client'
 import { hasRole, useSession } from '../api/session'
 import type { Invoice } from '../api/types'
-import { Confirm, Done, LoadStatus, PdfButton, Problem } from '../components'
+import { Confirm, Done, InvoiceFiles, LoadStatus, Problem } from '../components'
 import { t, useLanguage, type Text } from '../language'
 import { date, money, percent, quantity, unitName } from '../lib/format'
 import { useChange } from '../lib/useChange'
@@ -33,7 +33,7 @@ function Document({ id }: { id: string }) {
       <p><Link className="back" to="/fatura">{t('Faturalar', 'Invoices')}</Link></p>
       <div className="heading">
         <h1>{invoice?.number ?? t('Fatura', 'Invoice')}</h1>
-        {invoice && <PdfButton id={invoice.id} number={invoice.number} />}
+        {invoice && <InvoiceFiles id={invoice.id} number={invoice.number} />}
       </div>
       <LoadStatus loads={[load]} bars={10} />
       {message && invoice && (message.bad ? <Problem>{t(...message.text)}</Problem> : <Done>{t(...message.text)}</Done>)}

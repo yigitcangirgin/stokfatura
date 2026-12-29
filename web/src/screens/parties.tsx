@@ -121,7 +121,7 @@ export function PartyEditor({ kind }: { kind: Kind }) {
         <>
           {message && (message.bad ? <Problem>{t(...message.text)}</Problem> : <Done>{t(...message.text)}</Done>)}
           <LoadStatus loads={[load]} bars={7} />
-          {party !== undefined && <PartyForm kind={kind} party={party} />}
+          {party !== undefined && <PartyForm key={party?.version} kind={kind} party={party} />}
           {party && (
             <section className="card decide still" aria-label={t('Kayıt durumu', 'Record status')}>
               <p className="mute">{t(...(party.isActive ? active : inactive))}</p>
@@ -147,7 +147,7 @@ function PartyForm({ kind, party }: { kind: Kind; party: Party | null }) {
   const [taxNumber, setTaxNumber] = useState(party?.taxNumber ?? '')
   const [address, setAddress] = useState(party?.address ?? '')
   const [email, setEmail] = useState(party?.email ?? '')
-  const { save, busy, error } = useSave((e) => (e instanceof ApiError && e.status === 409 ? taken : describe(e)))
+  const { save, busy, error } = useSave((e) => (e instanceof ApiError && e.status === 409 && e.code !== 'stale_version' ? taken : describe(e)))
 
   const complete = taxNumber.length >= 10
   const missing =
@@ -159,7 +159,7 @@ function PartyForm({ kind, party }: { kind: Kind; party: Party | null }) {
     : null
 
   const send = () => save(async () => {
-    const body = { title: name.trim(), taxNumber, address: address.trim(), email: email.trim() || null }
+    const body = { title: name.trim(), taxNumber, address: address.trim(), email: email.trim() || null, version: party?.version }
     const saved = await (party ? put<Party>(`${api}/${party.id}`, body) : post<Party>(api, body))
     const done: Text = party ? [`${saved.title} kaydedildi.`, `${saved.title} was saved.`] : [`${saved.title} eklendi.`, `${saved.title} was added.`]
     await navigate(path, { state: done })

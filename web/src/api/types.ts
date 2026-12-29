@@ -84,6 +84,8 @@ export interface Product {
   salesPrice: number
   criticalStockLevel: number
   isActive: boolean
+  /** Sent back with a change, so that the API can refuse it when someone else was faster. */
+  version: string
 }
 
 /** A customer or a supplier. */
@@ -94,6 +96,7 @@ export interface Party {
   address: string
   email: string | null
   isActive: boolean
+  version: string
 }
 
 export type PurchaseStatus =
@@ -109,6 +112,7 @@ export interface PurchaseOrder {
   createdByName: string
   approvedByName: string | null
   createdAt: string
+  version: string
   lines: {
     productId: number
     sku: string

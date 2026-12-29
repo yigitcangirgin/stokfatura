@@ -45,14 +45,22 @@ public class PurchaseService(AppDbContext db, StockService stock, TimeProvider c
     public async Task<PurchaseOrder> SubmitAsync(int id)
     {
         var order = await FindAsync(id);
+        // Either may have gone out of use since the draft was written.
+        var productIds = order.Lines.Select(l => l.ProductId).ToList();
+        if (await db.Suppliers.AnyAsync(s => s.Id == order.SupplierId && !s.IsActive)
+            || await db.Products.AnyAsync(p => productIds.Contains(p.Id) && !p.IsActive))
+        {
+            throw new ConflictException("The supplier or a product of this order is inactive.", ErrorCodes.Inactive);
+        }
         order.MoveTo(order.Total < options.Value.ApprovalThreshold ? PurchaseStatus.Approved : PurchaseStatus.PendingApproval);
         await db.SaveChangesAsync();
         return order;
     }
 
-    public async Task<PurchaseOrder> DecideAsync(int id, bool approve, int userId)
+    public async Task<PurchaseOrder> DecideAsync(int id, bool approve, int userId, byte[]? version = null)
     {
         var order = await FindAsync(id);
+        db.ExpectVersion(order, version);
         if (order.CreatedByUserId == userId)
         {
             throw new ForbiddenException("You cannot approve or reject your own purchase request.");
@@ -107,7 +115,8 @@ public class PurchaseService(AppDbContext db, StockService stock, TimeProvider c
         // Touch the order row first: the update lock serializes concurrent receipts and closes of the same
         // order until commit, and the new rowversion makes any stale save of this order fail with 409.
         var locked = await db.PurchaseOrders
-            .Where(o => o.Id == id && (o.Status == PurchaseStatus.Ordered || o.Status == PurchaseStatus.PartiallyReceived))
+            .Where(o => o.Id == id && (o.Status == PurchaseStatus.Ordered || o.Status == PurchaseStatus.PartiallyReceived)
+                && (request.Version == null || o.RowVersion == request.Version))
             .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, o => o.Status));
         foreach (var stale in db.ChangeTracker.Entries()
                      .Where(e => e.Entity is PurchaseOrder { Id: var o } && o == id
@@ -119,6 +128,10 @@ public class PurchaseService(AppDbContext db, StockService stock, TimeProvider c
         var order = await FindAsync(id);
         if (locked == 0)
         {
+            if (order.Status is PurchaseStatus.Ordered or PurchaseStatus.PartiallyReceived)
+            {
+                throw new ConflictException("The record was changed by someone else. Reload and try again.", ErrorCodes.StaleVersion);
+            }
             throw new ConflictException("Goods can only be received for ordered purchase orders.");
         }
 

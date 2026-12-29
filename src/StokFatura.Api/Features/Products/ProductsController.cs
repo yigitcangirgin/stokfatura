@@ -46,6 +46,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
     public async Task<ProductDto> Update(int id, SaveProductRequest request)
     {
         var product = await Find(id);
+        db.ExpectVersion(product, request.Version);
         await Apply(product, request);
         await db.SaveChangesAsync();
         return ProductDto.From(product);

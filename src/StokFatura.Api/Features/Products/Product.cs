@@ -17,6 +17,7 @@ public class Product
     public decimal SalesPrice { get; set; }
     public decimal CriticalStockLevel { get; set; }
     public bool IsActive { get; set; } = true;
+    public byte[] RowVersion { get; set; } = [];
 
     public static string NormalizeSku(string sku) => sku.Trim().ToUpperInvariant();
 }

@@ -79,12 +79,42 @@ test('a sale keeps to the discount limit, takes the goods out and is on record',
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'PDF indir' }).click()
   expect((await download).suggestedFilename()).toMatch(/^MRP\d{13}\.pdf$/)
+  const xml = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'XML indir' }).click()
+  expect((await xml).suggestedFilename()).toMatch(/^MRP\d{13}\.xml$/)
 
   await signIn(page, 'Yönetici')
   expect(await openStock(page, 'KLM-TKN-MV')).toBe(before + 10 - 4)
   await page.goto('/gecmis')
   const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: `Fatura #${invoice}`, exact: true }) })
   await expect(row).toContainText('Selin Aydın')
+})
+
+test('two people editing the same customer do not undo each other', async ({ page, context }) => {
+  await signIn(page, 'Satışçı')
+  await page.goto('/musteri')
+  await page.getByRole('link', { name: 'Spil Eğitim Kurumları A.Ş.' }).click()
+  const url = page.url()
+  const address = page.getByLabel('Adres')
+  await expect(address).toHaveValue(/./)
+  const old = await address.inputValue()
+
+  const other = await context.newPage()
+  await signIn(other, 'Yönetici')
+  await other.goto(url)
+  await other.getByLabel('Adres').fill(`${old} Kat 2`)
+  await other.getByRole('button', { name: 'Kaydet' }).click()
+  await expect(other.getByText('Spil Eğitim Kurumları A.Ş. kaydedildi.')).toBeVisible()
+
+  await address.fill('Eski ekrandan gelen adres')
+  await page.getByRole('button', { name: 'Kaydet' }).click()
+  await expect(page.getByRole('alert')).toContainText('bu kaydı başkası değiştirmiş')
+  await page.reload()
+  await expect(address).toHaveValue(`${old} Kat 2`)
+
+  await address.fill(old)
+  await page.getByRole('button', { name: 'Kaydet' }).click()
+  await expect(page.getByText('Spil Eğitim Kurumları A.Ş. kaydedildi.')).toBeVisible()
 })
 
 test('nothing has to be scrolled sideways on a small phone', async ({ page }) => {

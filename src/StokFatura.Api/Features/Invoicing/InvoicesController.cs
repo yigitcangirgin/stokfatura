@@ -34,7 +34,8 @@ public class InvoicesController(
         }
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            list = list.Where(i => i.Number.Contains(query.Search.Trim()));
+            var term = query.Search.Trim();
+            list = list.Where(i => i.Number.Contains(term) || i.CustomerTitle.Contains(term));
         }
         var page = await query.ToPageAsync(list.OrderByDescending(i => i.Id), i => i);
         return new PagedResult<InvoiceDto>(

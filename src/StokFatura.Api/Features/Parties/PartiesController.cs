@@ -44,6 +44,7 @@ public abstract class PartiesController<T>(AppDbContext db) : ControllerBase whe
     public async Task<ActionResult<PartyDto>> Update(int id, SavePartyRequest request)
     {
         var party = await Find(id);
+        db.ExpectVersion(party, request.Version);
         await Apply(party, request);
         await db.SaveChangesAsync();
         return PartyDto.From(party);

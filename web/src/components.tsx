@@ -82,22 +82,29 @@ export function Confirm({ title, text, stay, go, onStay, onGo }: {
   )
 }
 
-export function PdfButton({ id, number }: { id: number; number: string }) {
-  const [state, setState] = useState<{ busy: boolean; error?: unknown }>({ busy: false })
-  const save = async () => {
-    setState({ busy: true })
+/** The invoice as a page to print and as the XML that accounting programs read. */
+export function InvoiceFiles({ id, number }: { id: number; number: string }) {
+  const [state, setState] = useState<{ busy?: 'pdf' | 'ubl'; error?: unknown }>({})
+  const save = async (kind: 'pdf' | 'ubl', extension: string) => {
+    setState({ busy: kind })
     try {
-      await download(`/api/invoices/${id}/pdf`, `${number}.pdf`)
-      setState({ busy: false })
+      await download(`/api/invoices/${id}/${kind}`, `${number}.${extension}`)
+      setState({})
     } catch (error) {
-      setState({ busy: false, error })
+      setState({ error })
     }
   }
+  const preparing = t('Hazırlanıyor…', 'Preparing…')
   return (
     <>
-      <button className="primary" disabled={state.busy} onClick={save}>
-        {state.busy ? t('Hazırlanıyor…', 'Preparing…') : t('PDF indir', 'Download PDF (Turkish)')}
-      </button>
+      <div className="links">
+        <button className="ghost" disabled={state.busy !== undefined} onClick={() => save('ubl', 'xml')}>
+          {state.busy === 'ubl' ? preparing : t('XML indir', 'Download XML')}
+        </button>
+        <button className="primary" disabled={state.busy !== undefined} onClick={() => save('pdf', 'pdf')}>
+          {state.busy === 'pdf' ? preparing : t('PDF indir', 'Download PDF (Turkish)')}
+        </button>
+      </div>
       {state.error !== undefined && <Problem>{t(...describe(state.error))}</Problem>}
     </>
   )

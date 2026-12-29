@@ -84,7 +84,7 @@ export function ProductEditor() {
         <>
           {message && (message.bad ? <Problem>{t(...message.text)}</Problem> : <Done>{t(...message.text)}</Done>)}
           <LoadStatus loads={[load]} bars={9} />
-          {product !== undefined && <ProductForm product={product} />}
+          {product !== undefined && <ProductForm key={product?.version} product={product} />}
           {product && (
             <section className="card decide still" aria-label={t('Satış durumu', 'Sale status')}>
               <p className="mute">{product.isActive
@@ -121,7 +121,7 @@ function ProductForm({ product }: { product: Product | null }) {
   const lineText = line ?? typed(product?.criticalStockLevel ?? 0)
   const salesPrice = parseDecimal(priceText, 2)
   const criticalStockLevel = parseDecimal(lineText, 3)
-  const { save, busy, error } = useSave((e) => (e instanceof ApiError && e.status === 409
+  const { save, busy, error } = useSave((e) => (e instanceof ApiError && e.status === 409 && e.code !== 'stale_version'
     ? ['Kaydedilmedi. Bu kod başka bir üründe kullanılıyor.', 'Not saved. Another product already uses this code.'] : describe(e)))
 
   const missing =
@@ -133,7 +133,7 @@ function ProductForm({ product }: { product: Product | null }) {
     : null
 
   const send = () => save(async () => {
-    const body = { sku: sku.trim(), name: name.trim(), unit, vatRate, salesPrice, criticalStockLevel }
+    const body = { sku: sku.trim(), name: name.trim(), unit, vatRate, salesPrice, criticalStockLevel, version: product?.version }
     const saved = await (product ? put<Product>(`/api/products/${product.id}`, body) : post<Product>('/api/products', body))
     const done: Text = product ? [`${saved.name} kaydedildi.`, `${saved.name} was saved.`] : [`${saved.name} eklendi.`, `${saved.name} was added.`]
     await navigate('/urun', { state: done })

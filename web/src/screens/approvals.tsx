@@ -64,7 +64,8 @@ function Order({ order, onSettled }: { order: PurchaseOrder; onSettled: (text: T
     sending.current = true
     setBusy(true)
     try {
-      await post(`/api/purchase-orders/${order.id}/${action}`)
+      // The decision is about what is on the screen, so the API refuses it if the order has changed since.
+      await post(`/api/purchase-orders/${order.id}/${action}?version=${encodeURIComponent(order.version)}`)
       onSettled(action === 'approve'
         ? [`Sipariş #${order.id} onaylandı. Satın almacı siparişi verebilir.`, `Order #${order.id} approved. The purchaser can now place it.`]
         : [`Sipariş #${order.id} reddedildi. Talep satın almacıya döndü.`, `Order #${order.id} rejected. The request went back to the purchaser.`], false)

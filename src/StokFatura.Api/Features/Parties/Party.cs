@@ -8,6 +8,7 @@ public interface IParty
     string Address { get; set; }
     string? Email { get; set; }
     bool IsActive { get; set; }
+    byte[] RowVersion { get; set; }
 }
 
 public class Supplier : IParty
@@ -18,6 +19,7 @@ public class Supplier : IParty
     public string Address { get; set; } = "";
     public string? Email { get; set; }
     public bool IsActive { get; set; } = true;
+    public byte[] RowVersion { get; set; } = [];
 }
 
 public class Customer : IParty
@@ -28,4 +30,5 @@ public class Customer : IParty
     public string Address { get; set; } = "";
     public string? Email { get; set; }
     public bool IsActive { get; set; } = true;
+    public byte[] RowVersion { get; set; } = [];
 }

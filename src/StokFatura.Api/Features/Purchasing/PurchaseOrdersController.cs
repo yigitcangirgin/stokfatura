@@ -23,6 +23,12 @@ public class PurchaseOrdersController(AppDbContext db, PurchaseService purchases
         {
             orders = orders.Where(o => status.Contains(o.Status));
         }
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim();
+            var number = int.TryParse(term.TrimStart('#'), out var id) ? id : 0;
+            orders = orders.Where(o => o.Id == number || db.Suppliers.Any(s => s.Id == o.SupplierId && s.Title.Contains(term)));
+        }
         var page = await query.ToPageAsync(orders.OrderByDescending(o => o.Id), o => o);
         return new PagedResult<PurchaseOrderDto>(
             await PurchaseOrderDto.FromAsync(db, page.Items), page.Page, page.PageSize, page.TotalCount);
@@ -50,13 +56,13 @@ public class PurchaseOrdersController(AppDbContext db, PurchaseService purchases
 
     [HttpPost("{id:int}/approve")]
     [Authorize(Roles = Approvers)]
-    public async Task<PurchaseOrderDto> Approve(int id) =>
-        await DtoAsync(await purchases.DecideAsync(id, true, User.GetUserId()));
+    public async Task<PurchaseOrderDto> Approve(int id, [FromQuery] byte[]? version) =>
+        await DtoAsync(await purchases.DecideAsync(id, true, User.GetUserId(), version));
 
     [HttpPost("{id:int}/reject")]
     [Authorize(Roles = Approvers)]
-    public async Task<PurchaseOrderDto> Reject(int id) =>
-        await DtoAsync(await purchases.DecideAsync(id, false, User.GetUserId()));
+    public async Task<PurchaseOrderDto> Reject(int id, [FromQuery] byte[]? version) =>
+        await DtoAsync(await purchases.DecideAsync(id, false, User.GetUserId(), version));
 
     [HttpPost("{id:int}/reopen")]
     [Authorize(Roles = Buyers)]

@@ -61,7 +61,7 @@ export function open(path: string, ...roles: Role[]) {
 }
 
 const product = (id: number, sku: string, name: string, vatRate: number, salesPrice: number, critical: number, isActive = true): Product =>
-  ({ id, sku, name, unit: 'Piece', vatRate, salesPrice, criticalStockLevel: critical, isActive })
+  ({ id, sku, name, unit: 'Piece', vatRate, salesPrice, criticalStockLevel: critical, isActive, version: `v${id}` })
 
 export const products = [
   product(1, 'KAG-A4-500', 'A4 Fotokopi Kağıdı', 20, 145, 40),
@@ -80,17 +80,17 @@ export const stock: StockRow[] = products.map((p) => ({
 }))
 
 export const customers: Party[] = [
-  { id: 2, title: 'Spil Eğitim Kurumları A.Ş.', taxNumber: '8462153905', address: 'Manisa', email: null, isActive: true },
-  { id: 9, title: 'Kapanan Firma', taxNumber: '1', address: 'Manisa', email: null, isActive: false },
+  { id: 2, title: 'Spil Eğitim Kurumları A.Ş.', taxNumber: '8462153905', address: 'Manisa', email: null, isActive: true, version: 'v2' },
+  { id: 9, title: 'Kapanan Firma', taxNumber: '1', address: 'Manisa', email: null, isActive: false, version: 'v9' },
 ]
 
 export const suppliers: Party[] = [
-  { id: 4, title: 'Marmara Toner', taxNumber: '1234567890', address: 'İzmir', email: null, isActive: true },
-  { id: 5, title: 'Eski Tedarikçi', taxNumber: '2', address: 'İzmir', email: null, isActive: false },
+  { id: 4, title: 'Marmara Toner', taxNumber: '1234567890', address: 'İzmir', email: null, isActive: true, version: 'v4' },
+  { id: 5, title: 'Eski Tedarikçi', taxNumber: '2', address: 'İzmir', email: null, isActive: false, version: 'v5' },
 ]
 
 export const tonerOrder: PurchaseOrder = {
   id: 6, supplierId: 4, supplierTitle: 'Marmara Toner', status: 'PendingApproval', total: 69000,
-  createdByUserId: 1, createdByName: 'Ayşe Yıldız', approvedByName: null, createdAt: '2026-11-18T09:00:00+03:00',
+  createdByUserId: 1, createdByName: 'Ayşe Yıldız', approvedByName: null, createdAt: '2026-11-18T09:00:00+03:00', version: 'AAAA+6=',
   lines: [{ productId: 10, sku: 'TNR-85A', name: 'Uyumlu Toner 85A', unit: 'Piece', quantity: 150, unitCost: 460, receivedQuantity: 0 }],
 }
