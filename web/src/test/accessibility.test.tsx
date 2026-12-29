@@ -16,6 +16,8 @@ const invoice: Invoice = {
 
 const answers = {
   'GET /api/purchase-orders': paged([tonerOrder, { ...tonerOrder, id: 8 }]),
+  'GET /api/purchase-orders/6': { ...tonerOrder, status: 'Ordered' },
+  'GET /api/users': [{ id: 7, email: 'ayse@ornek.example', fullName: 'Ayşe Yıldız', isActive: true, roles: ['Purchasing'] }],
   'GET /api/products/10': products[2],
   'GET /api/stock/10/movements': paged([
     { id: 2, type: 'Sale', quantity: -9, sourceType: 'Invoice', sourceId: 7, reason: null, createdAt: '2026-11-12T08:00:00Z' },
@@ -42,6 +44,14 @@ test.each<[string, string, Role[], string | RegExp]>([
   ['invoices', '/fatura', ['Sales'], 'MRP2026000000026'],
   ['invoice', '/fatura/26', ['Sales'], 'Bu fatura iptal edildi.'],
   ['new invoice', '/fatura/yeni', ['Sales'], 'Faturaya eklemek için ürün ara.'],
+  ['orders', '/siparis', ['Purchasing'], 'Marmara Toner'],
+  ['order with its receipt', '/siparis/6', ['Warehouse'], 'Mal kabul'],
+  ['new request', '/siparis/yeni', ['Purchasing'], 'Marmara Toner'],
+  ['products', '/urun', ['Purchasing'], 'A4 Fotokopi Kağıdı'],
+  ['product', '/urun/10', ['Purchasing'], 'Satıştan kaldır'],
+  ['users', '/kullanici', ['Admin'], 'Ayşe Yıldız'],
+  ['user', '/kullanici/7', ['Admin'], 'Hesabı kapat'],
+  ['account', '/hesap', ['Sales'], 'Şifreyi göster'],
 ])('axe finds nothing wrong on the %s screen', async (_, path, roles, ready) => {
   fakeApi(answers)
   open(path, ...roles)
