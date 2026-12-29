@@ -1,0 +1,95 @@
+export type Role = 'Admin' | 'Purchasing' | 'Warehouse' | 'Sales' | 'Approver'
+export type Unit = 'Piece' | 'Kg' | 'Box'
+
+export interface Session {
+  accessToken: string
+  expiresAt: string
+  userId: number
+  fullName: string
+  roles: Role[]
+}
+
+export interface Paged<T> {
+  items: T[]
+  page: number
+  pageSize: number
+  totalCount: number
+}
+
+export interface StockRow {
+  productId: number
+  sku: string
+  name: string
+  quantity: number
+  criticalStockLevel: number
+  isCritical: boolean
+}
+
+export interface StockMovement {
+  id: number
+  type: 'PurchaseReceipt' | 'Sale' | 'InvoiceCancellation' | 'Adjustment'
+  quantity: number
+  sourceType: string | null
+  sourceId: number | null
+  reason: string | null
+  createdAt: string
+}
+
+export interface Product {
+  id: number
+  sku: string
+  name: string
+  unit: Unit
+  vatRate: number
+  salesPrice: number
+  criticalStockLevel: number
+  isActive: boolean
+}
+
+export interface Customer {
+  id: number
+  title: string
+  taxNumber: string
+  address: string
+  isActive: boolean
+}
+
+export interface PurchaseOrder {
+  id: number
+  supplierTitle: string
+  status: string
+  total: number
+  createdByUserId: number
+  createdByName: string
+  createdAt: string
+  lines: {
+    productId: number
+    sku: string
+    name: string
+    unit: Unit
+    quantity: number
+    unitCost: number
+  }[]
+}
+
+export interface Invoice {
+  id: number
+  number: string
+  customerTitle: string
+  issuedAt: string
+  status: 'Issued' | 'Cancelled'
+  netTotal: number
+  vatTotal: number
+  grandTotal: number
+  lines: {
+    productId: number
+    description: string
+    unit: Unit
+    quantity: number
+    unitPrice: number
+    discountPercent: number
+    vatRate: number
+    netAmount: number
+  }[]
+  vatBreakdown: { rate: number; base: number; vat: number }[]
+}

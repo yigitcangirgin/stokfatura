@@ -1,0 +1,182 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { get } from '../api/client'
+import type { Paged, Product, StockMovement, StockRow } from '../api/types'
+import { LoadStatus } from '../components'
+import { date, money, quantity, unitName } from '../lib/format'
+import { barHeight, chartRows, matches } from '../lib/stock'
+import { useLoad } from '../lib/useLoad'
+import { usePendingOrders } from '../shell'
+
+const CHART_HEIGHT = 196
+const LABEL_HEIGHT = 21
+
+export function Stock() {
+  const stock = useLoad(() => get<StockRow[]>('/api/stock'), 'stock')
+  const [search, setSearch] = useState('')
+  const [onlyLow, setOnlyLow] = useState(false)
+  const [picked, setPicked] = useState<number>()
+
+  const all = stock.data ?? []
+  const low = all.filter((row) => row.isCritical).length
+  const rows = all.filter((row) => (!onlyLow || row.isCritical) && matches(row, search))
+  const inChart = chartRows(rows)
+  const selected = rows.find((row) => row.productId === picked) ?? inChart[0] ?? rows[0]
+
+  return (
+    <>
+      <title>Stok | Restockline</title>
+      <h1>
+        {!stock.data ? 'Stok'
+          : low > 0 ? `${low} ürün stok çizgisinin altında`
+          : 'Bütün ürünler çizginin üstünde'}
+      </h1>
+      <LoadStatus loads={[stock]} />
+      {stock.data && (
+        <>
+          <div className="bar">
+            <input type="search" aria-label="Ürün ara" placeholder="Ürün ya da kod ara"
+              value={search} onChange={(e) => setSearch(e.target.value)} />
+            <label className="check">
+              <input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} />
+              Yalnızca çizginin altındakiler
+            </label>
+          </div>
+          {rows.length === 0 && <p className="empty">Bu aramaya uyan ürün yok.</p>}
+          {inChart.length > 0 && <Chart rows={inChart} selected={selected?.productId} onPick={setPicked} />}
+          {selected && <Detail key={selected.productId} row={selected} />}
+          {rows.length > 0 && <Table rows={rows} selected={selected?.productId} onPick={setPicked} />}
+        </>
+      )}
+    </>
+  )
+}
+
+interface Picking {
+  rows: StockRow[]
+  selected: number | undefined
+  onPick: (productId: number) => void
+}
+
+function Chart({ rows, selected, onPick }: Picking) {
+  return (
+    <section className="card levels" aria-label="Çizgisine en yakın ürünler">
+      <p className="key">Stok çizgisi: ürünün kritik seviyesi</p>
+      <div className="plot" style={{ '--columns': rows.length }}>
+        <div className="line" />
+        {rows.map((row) => {
+          const height = barHeight(row.quantity, row.criticalStockLevel) * CHART_HEIGHT
+          const labelInside = row.isCritical && height >= LABEL_HEIGHT
+          return (
+            <button key={row.productId} className={row.isCritical ? 'column low' : 'column'}
+              aria-pressed={row.productId === selected} onClick={() => onPick(row.productId)}
+              aria-label={`${row.name}: stok ${quantity(row.quantity)}, çizgi ${quantity(row.criticalStockLevel)}${row.isCritical ? ', çizginin altında' : ''}`}>
+              <span className="column-area">
+                <span className="column-bar" style={{ height }}>
+                  <b className={labelInside ? 'inside' : ''}>{quantity(row.quantity)}</b>
+                </span>
+              </span>
+              <small>{row.name}</small>
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function Table({ rows, selected, onPick }: Picking) {
+  return (
+    <section className="card pad">
+      <h2>Bütün ürünler</h2>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr><th>Kod</th><th>Ürün</th><th className="right">Stokta</th><th className="right">Çizgi</th><th>Durum</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.productId} className={row.productId === selected ? 'selected' : ''}>
+                <td>{row.sku}</td>
+                <td><button className="link" onClick={() => onPick(row.productId)}>{row.name}</button></td>
+                <td className="right"><b>{quantity(row.quantity)}</b></td>
+                <td className="right">{row.criticalStockLevel > 0 ? quantity(row.criticalStockLevel) : 'çizgi yok'}</td>
+                <td>{row.isCritical && <b className="low-text">Çizginin altında</b>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+const movementName: Record<StockMovement['type'], string> = {
+  PurchaseReceipt: 'Mal kabul',
+  Sale: 'Satış',
+  InvoiceCancellation: 'Fatura iptali',
+  Adjustment: 'Düzeltme',
+}
+
+function source(movement: StockMovement) {
+  if (movement.sourceType === 'Invoice') return <Link to={`/fatura/${movement.sourceId}`}>Fatura</Link>
+  if (movement.sourceType === 'PurchaseOrder') return `Sipariş #${movement.sourceId}`
+  return movement.reason
+}
+
+function Detail({ row }: { row: StockRow }) {
+  const product = useLoad(() => get<Product>(`/api/products/${row.productId}`), 'product')
+  const movements = useLoad(
+    () => get<Paged<StockMovement>>(`/api/stock/${row.productId}/movements?pageSize=20`), 'movements')
+  const waiting = usePendingOrders().data?.find((order) => order.lines.some((line) => line.productId === row.productId))
+  const waitingLine = waiting?.lines.find((line) => line.productId === row.productId)
+  const unit = product.data ? unitName[product.data.unit] : ''
+
+  return (
+    <div className="split">
+      <section className="card pad">
+        <h2>{row.name}</h2>
+        <dl>
+          <dt>Kod</dt><dd>{row.sku}</dd>
+          <dt>Stokta</dt><dd>{quantity(row.quantity)} {unit}</dd>
+          <dt>Stok çizgisi</dt>
+          <dd>{row.criticalStockLevel > 0 ? `${quantity(row.criticalStockLevel)} ${unit}` : 'çizgi yok'}</dd>
+          {product.data && (
+            <><dt>Satış fiyatı</dt><dd>{money(product.data.salesPrice)} TL + %{product.data.vatRate} KDV</dd></>
+          )}
+        </dl>
+        <LoadStatus loads={[product]} />
+        {waiting && waitingLine && (
+          <p className={row.isCritical ? 'note' : 'done'}>
+            {quantity(waitingLine.quantity)} {unitName[waitingLine.unit]} sipariş onay bekliyor.{' '}
+            <Link to={`/onay?siparis=${waiting.id}`}>Siparişi aç</Link>
+          </p>
+        )}
+      </section>
+      <section className="card pad">
+        <h2>Son hareketler</h2>
+        <LoadStatus loads={[movements]} />
+        {movements.data?.items.length === 0 && <p className="empty">Bu üründe henüz hareket yok.</p>}
+        {movements.data && movements.data.items.length > 0 && (
+          <div className="scroll movements" tabIndex={0} aria-label="Son 20 hareket">
+            <table>
+              <thead>
+                <tr><th>Tarih</th><th>Hareket</th><th>Kaynak</th><th className="right">Miktar</th></tr>
+              </thead>
+              <tbody>
+                {movements.data.items.map((movement) => (
+                  <tr key={movement.id}>
+                    <td>{date(movement.createdAt)}</td>
+                    <td>{movementName[movement.type]}</td>
+                    <td>{source(movement)}</td>
+                    <td className="right"><b>{movement.quantity > 0 && '+'}{quantity(movement.quantity)}</b></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
