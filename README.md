@@ -1,10 +1,41 @@
-# StokFatura
+# Restockline
 
-Purchasing, stock and invoicing API for small businesses, built with ASP.NET Core and SQL Server.
+Purchasing, stock and invoicing for small businesses: an ASP.NET Core and SQL Server API with a React
+web app. The project started as **StokFatura**, and the repository and the code keep that name.
 
 It is a small ERP core for a wholesale business: purchase requests with an approval step, goods receipt,
 stock movements that never go negative, and VAT-calculated sales invoices with UBL-TR style XML and PDF
 output.
+
+![Stock screen: products as bars against one red line, their critical level](docs/stock.png)
+
+A product that drops below its red line needs to be reordered. An order above the approval limit waits
+for a second person, who sees what it would do to the stock:
+
+![Approval screen: a pending toner order, with stock today and after delivery](docs/approval.png)
+
+![New invoice screen: lines, VAT by rate and the total](docs/invoice.png)
+
+## Try it
+
+With Docker running:
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:8080 and pick a role under "Ya da demo hesabıyla dene". The first start downloads
+SQL Server (about 1.5 GB) and loads demo data, so it takes a few minutes. The web app is in Turkish.
+`docker compose down -v` removes everything, including the data.
+
+A short tour:
+
+1. As **Onaylayan** (approver), open the waiting toner order and approve it.
+2. As **Satışçı** (sales), issue an invoice and download its PDF.
+3. As **Depocu** (warehouse), see the sale in the product's movements.
+
+The password and signing key in `compose.yaml` are public and the port is only open on your own machine.
+Do not deploy that file as it is. SQL Server's image is built for x64; ARM machines have not been tested.
 
 ## Features
 
@@ -24,6 +55,8 @@ output.
   These are samples: nothing is sent to GİB (the Turkish Revenue Administration).
 - **Audit log.** Old and new values for every change to products, parties, purchase orders, invoices
   and users. Password hashes are never written.
+- **Web app.** Four screens for the daily work: sign-in, stock levels, purchase approval and invoices.
+  Purchase requests, goods receipt, cancellations, reports and administration are API only for now.
 - **Reports.** Stock with critical items, sales by VAT rate for a date range, purchases by supplier.
 
 ## Design decisions
@@ -42,6 +75,13 @@ parallel invoices queue on the row lock. Year and date use Turkish time (UTC+3).
 24 hours. Repeating the same request returns the original invoice (`200`) instead of creating a second
 one; the same key with a different body returns `422`; a repeat while the first request is still
 running returns `409`. A failed request frees its key so the client can retry.
+
+The invoice screen relies on this: if the connection drops while an invoice is being issued, the form
+locks and can only repeat the same request with the same key, so a second invoice cannot appear.
+
+**One origin.** The API serves the built web app, so there is no CORS setup and one address to open.
+The access token lives in `sessionStorage`: it ends with the browser tab, but a script injected into the
+page could read it. For a public deployment an `HttpOnly` cookie would be the safer choice.
 
 **Optimistic concurrency.** Purchase orders carry a `rowversion`; two people changing the same order
 at once get `409` instead of silently overwriting each other.
@@ -64,7 +104,8 @@ on its own.
 - JWT bearer authentication with role-based authorization
 - RFC 7807 problem details for every error
 - QuestPDF (Community licence) for PDF output
-- xUnit unit tests and integration tests against a real SQL Server
+- React 19, TypeScript, Vite and React Router, with plain CSS
+- xUnit unit tests and integration tests against a real SQL Server; Vitest and Testing Library for the web app
 - GitHub Actions CI with a SQL Server service container
 
 ## Project layout
@@ -72,16 +113,25 @@ on its own.
 ```
 src/StokFatura.Domain   Framework-free business rules: tax numbers, VAT, purchase order states
 src/StokFatura.Api      HTTP API, EF Core, authentication; one folder per feature under Features/
+web/                    React web app, served by the API once built
 tests/                  Unit tests for the domain, integration tests for the API
 ```
 
-## Running locally
+## Running locally without Docker
 
-Requirements: .NET 10 SDK and SQL Server (Express or LocalDB).
+Requirements: .NET 10 SDK, SQL Server (Express or LocalDB) and Node.js 22.12 or newer for the web app.
 
 ```bash
 dotnet run --project src/StokFatura.Api -- seed   # optional: load demo data
 dotnet run --project src/StokFatura.Api
+```
+
+In a second terminal, start the web app at http://localhost:5173. It forwards `/api` to the API:
+
+```bash
+cd web
+npm install
+npm run dev
 ```
 
 On startup the API applies migrations and creates the admin user from `Admin:Email` and
@@ -120,6 +170,7 @@ The development settings use LocalDB. Change `ConnectionStrings:Default` to use 
 
 ```bash
 dotnet test
+cd web && npm test
 ```
 
 Integration tests create a throwaway database per test class and drop it afterwards. They use LocalDB
@@ -130,4 +181,4 @@ suite against SQL Server 2022 in a container.
 ## Out of scope
 
 Real e-invoice submission to GİB, accounting and payroll, returns to suppliers, partial invoice
-cancellation, a web or mobile front end.
+cancellation, a mobile app.
