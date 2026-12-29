@@ -12,6 +12,8 @@ output.
 A product that drops below its red line needs to be reordered. An order above the approval limit waits
 for a second person, who sees what it would do to the stock:
 
+![Overview: net sales by week, their split by product, and the products closest to their line](docs/overview.png)
+
 ![Approval screen: a pending toner order, with stock today and after delivery](docs/approval.png)
 
 ![New invoice screen: lines, VAT by rate and the total](docs/invoice.png)
@@ -55,9 +57,11 @@ Do not deploy that file as it is. SQL Server's image is built for x64; ARM machi
   These are samples: nothing is sent to GİB (the Turkish Revenue Administration).
 - **Audit log.** Old and new values for every change to products, parties, purchase orders, invoices
   and users. Password hashes are never written.
-- **Web app.** Four screens for the daily work: sign-in, stock levels, purchase approval and invoices.
-  Purchase requests, goods receipt, cancellations, reports and administration are API only for now.
-- **Reports.** Stock with critical items, sales by VAT rate for a date range, purchases by supplier.
+- **Web app.** An overview of sales and stock, and screens for the daily work: stock levels, purchase
+  approval and invoices. Charts can be grouped, switched to another view or read as a table, and work
+  with the keyboard. Purchase requests, goods receipt, cancellations and administration are API only for now.
+- **Reports.** Stock with critical items, sales by VAT rate, day, product and customer
+  for a date range, purchases by supplier.
 
 ## Design decisions
 
@@ -122,7 +126,7 @@ on its own.
 - JWT bearer authentication with role-based authorization
 - RFC 7807 problem details for every error
 - QuestPDF (Community licence) for PDF output
-- React 19, TypeScript, Vite and React Router, with plain CSS
+- React 19, TypeScript, Vite and React Router, with plain CSS; visx for the charts and Motion for animation
 - xUnit unit tests and integration tests against a real SQL Server; Vitest and Testing Library for the web app
 - GitHub Actions CI with a SQL Server service container
 
