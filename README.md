@@ -78,10 +78,22 @@ running returns `409`. A failed request frees its key so the client can retry.
 
 The invoice screen relies on this: if the connection drops while an invoice is being issued, the form
 locks and can only repeat the same request with the same key, so a second invoice cannot appear.
+That state machine lives in one hook, `web/src/lib/useIssueInvoice.ts`, and not in the screen.
 
 **One origin.** The API serves the built web app, so there is no CORS setup and one address to open.
 The access token lives in `sessionStorage`: it ends with the browser tab, but a script injected into the
-page could read it. For a public deployment an `HttpOnly` cookie would be the safer choice.
+page could read it. A `Content-Security-Policy` only allows scripts from the app itself; for a public
+deployment an `HttpOnly` cookie would be the safer choice still.
+
+**Error codes.** Clients must not depend on the wording of a message. Conflicts that a client has to tell
+apart carry a stable `code` next to the title, for example `insufficient_stock`.
+
+**Login limit.** One address gets 20 login attempts per minute, then `429`. The counter is in memory, so
+it is per instance, and behind a reverse proxy the forwarded address has to be configured first.
+
+**One line, one colour.** Orange is reserved for the stock line, what is below it and the count of waiting
+work. Motion explains something or is absent: bars rise once, the approval bar grows from today's stock
+to the stock after delivery, and nothing moves when the system asks for reduced motion.
 
 **Optimistic concurrency.** Purchase orders carry a `rowversion`; two people changing the same order
 at once get `409` instead of silently overwriting each other.
