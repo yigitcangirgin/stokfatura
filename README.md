@@ -14,6 +14,8 @@ for a second person, who sees what it would do to the stock:
 
 ![Overview: net sales by week, their split by product, and the products closest to their line](docs/overview.png)
 
+![The same overview in the dark theme](docs/overview-dark.png)
+
 ![Approval screen: a pending toner order, with stock today and after delivery](docs/approval.png)
 
 ![New invoice screen: lines, VAT by rate and the total](docs/invoice.png)
@@ -59,7 +61,7 @@ Do not deploy that file as it is. SQL Server's image is built for x64; ARM machi
   and users. Password hashes are never written.
 - **Web app.** An overview of sales and stock, and screens for the daily work: stock levels, purchase
   approval and invoices. Charts can be grouped, switched to another view or read as a table, and work
-  with the keyboard. Purchase requests, goods receipt, cancellations and administration are API only for now.
+  with the keyboard. A light and a dark theme, following the device until one is chosen. Purchase requests, goods receipt, cancellations and administration are API only for now.
 - **Reports.** Stock with critical items, sales by VAT rate, day, product and customer
   for a date range, purchases by supplier.
 
@@ -73,6 +75,10 @@ at a stock of 5 and expects exactly 5 to succeed.
 
 **No deadlocks between documents.** Invoices, cancellations and receipts that touch several products lock
 the stock rows in product order, so two of them never wait for each other.
+
+**Invoices do not change after the fact.** An issued invoice stores the customer's title, tax number and
+address, as it does product names and prices. Correcting a customer card later leaves the PDF and XML of
+older invoices as they were. The seller's details still come from the configuration.
 
 **Gapless invoice numbers.** The yearly counter lives in an `InvoiceSequences` row that is incremented
 inside the invoice transaction. A failed invoice rolls back its number too, so numbers have no gaps;
