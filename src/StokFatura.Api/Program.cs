@@ -66,10 +66,11 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             {
                 var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
                 var active = int.TryParse(context.Principal?.FindFirst("sub")?.Value, out var userId)
-                    && await db.Users.AnyAsync(u => u.Id == userId && u.IsActive);
+                    && int.TryParse(context.Principal.FindFirst(TokenService.SessionVersionClaim)?.Value, out var version)
+                    && await db.Users.AnyAsync(u => u.Id == userId && u.IsActive && u.SessionVersion == version);
                 if (!active)
                 {
-                    context.Fail("User is no longer active.");
+                    context.Fail("The session has ended.");
                 }
             }
         };

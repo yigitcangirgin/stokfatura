@@ -77,4 +77,88 @@ public class UsersTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
         await factory.LoginAsync("returning@example.com", "Passw0rd!");
     }
+
+    [Fact]
+    public async Task Changing_roles_ends_the_session_and_is_audited()
+    {
+        var admin = await factory.AdminClientAsync();
+        var user = await CreateAsync(admin, "promoted@example.com");
+        var session = await factory.LoginAsync("promoted@example.com", "Passw0rd!");
+
+        var res = await admin.PutAsJsonAsync($"/api/users/{user.Id}", new { fullName = "Ayşe Kaya", roles = new[] { Role.Sales, Role.Warehouse } });
+
+        var updated = await res.Content.ReadFromJsonAsync<UserDto>(ApiFactory.Json);
+        Assert.Equal("Ayşe Kaya", updated!.FullName);
+        Assert.Equal([Role.Warehouse, Role.Sales], updated.Roles);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await session.GetAsync("/api/products")).StatusCode);
+        var again = await factory.LoginAsync("promoted@example.com", "Passw0rd!");
+        Assert.Equal(HttpStatusCode.OK, (await again.GetAsync("/api/products")).StatusCode);
+        var audit = await admin.GetStringAsync($"/api/audit?entityType=User&entityId={user.Id}");
+        Assert.Contains("Purchasing", audit);
+        Assert.Contains("Warehouse", audit);
+    }
+
+    [Fact]
+    public async Task Changing_only_the_name_keeps_the_session()
+    {
+        var admin = await factory.AdminClientAsync();
+        var user = await CreateAsync(admin, "renamed@example.com");
+        var session = await factory.LoginAsync("renamed@example.com", "Passw0rd!");
+
+        (await admin.PutAsJsonAsync($"/api/users/{user.Id}", new { fullName = "Yeni Ad", roles = user.Roles })).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.OK, (await session.GetAsync("/api/products")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_cannot_change_own_roles_or_reset_own_password()
+    {
+        var admin = await factory.AdminClientAsync();
+        var me = (await admin.GetFromJsonAsync<UserDto[]>("/api/users", ApiFactory.Json))!.Single(u => u.Email == ApiFactory.AdminEmail);
+
+        var roles = await admin.PutAsJsonAsync($"/api/users/{me.Id}", new { me.FullName, roles = new[] { Role.Sales } });
+        var password = await admin.PostAsJsonAsync($"/api/users/{me.Id}/password", new { password = "Another-Passw0rd" });
+
+        Assert.Equal(HttpStatusCode.Conflict, roles.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, password.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/users")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_reset_password_ends_the_session_and_replaces_the_old_one()
+    {
+        var admin = await factory.AdminClientAsync();
+        var user = await CreateAsync(admin, "forgot@example.com");
+        var session = await factory.LoginAsync("forgot@example.com", "Passw0rd!");
+
+        (await admin.PostAsJsonAsync($"/api/users/{user.Id}/password", new { password = "Fresh-Passw0rd" })).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await session.GetAsync("/api/products")).StatusCode);
+        await factory.LoginAsync("forgot@example.com", "Fresh-Passw0rd");
+        var old = await factory.CreateClient().PostAsJsonAsync("/api/auth/login", new { email = "forgot@example.com", password = "Passw0rd!" });
+        Assert.Equal(HttpStatusCode.Unauthorized, old.StatusCode);
+        var audit = await admin.GetStringAsync($"/api/audit?entityType=User&entityId={user.Id}");
+        Assert.Contains("changed", audit);
+        Assert.DoesNotContain("Fresh-Passw0rd", audit);
+    }
+
+    [Theory]
+    [InlineData("PUT", "/api/users/1")]
+    [InlineData("POST", "/api/users/1/password")]
+    public async Task Only_admins_edit_users(string method, string path)
+    {
+        var client = await factory.ClientAsAsync(Role.Purchasing, Role.Approver, Role.Sales, Role.Warehouse);
+        var res = await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path)
+        {
+            Content = JsonContent.Create(new { fullName = "X", roles = new[] { "Admin" }, password = "Passw0rd!" })
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+    }
+
+    private static async Task<UserDto> CreateAsync(HttpClient admin, string email)
+    {
+        var res = await admin.PostAsJsonAsync("/api/users", NewUser(email));
+        res.EnsureSuccessStatusCode();
+        return (await res.Content.ReadFromJsonAsync<UserDto>(ApiFactory.Json))!;
+    }
 }

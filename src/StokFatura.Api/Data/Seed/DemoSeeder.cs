@@ -69,7 +69,8 @@ public class DemoSeeder(
             (Role.Purchasing, "satinalma@ornek-toptan.example", "Ayşe Yıldız"),
             (Role.Approver, "onay@ornek-toptan.example", "Hakan Öztürk"),
             (Role.Warehouse, "depo@ornek-toptan.example", "Emre Çelik"),
-            (Role.Sales, "satis@ornek-toptan.example", "Selin Aydın")
+            (Role.Sales, "satis@ornek-toptan.example", "Selin Aydın"),
+            (Role.Admin, "yonetici@ornek-toptan.example", "Deniz Arslan")
         };
         foreach (var (role, email, name) in accounts)
         {

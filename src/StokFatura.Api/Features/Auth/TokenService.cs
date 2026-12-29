@@ -9,6 +9,8 @@ namespace StokFatura.Api.Features.Auth;
 
 public class TokenService(IOptions<JwtOptions> options, TimeProvider clock)
 {
+    public const string SessionVersionClaim = "ver";
+
     public (string Token, DateTimeOffset ExpiresAt) Create(User user)
     {
         var jwt = options.Value;
@@ -16,7 +18,8 @@ public class TokenService(IOptions<JwtOptions> options, TimeProvider clock)
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-            new(JwtRegisteredClaimNames.Email, user.Email)
+            new(JwtRegisteredClaimNames.Email, user.Email),
+            new(SessionVersionClaim, user.SessionVersion.ToString())
         };
         claims.AddRange(user.Roles.Select(r => new Claim("role", r.Role.ToString())));
 

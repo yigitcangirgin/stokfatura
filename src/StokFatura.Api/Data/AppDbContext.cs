@@ -24,7 +24,8 @@ public class AppDbContext(
             typeof(Invoice), typeof(User)
         ];
 
-    private static readonly HashSet<string> HiddenProperties = [nameof(User.PasswordHash), nameof(PurchaseOrder.RowVersion)];
+    private static readonly HashSet<string> HiddenProperties = 
+        [nameof(User.PasswordHash), nameof(User.SessionVersion), nameof(PurchaseOrder.RowVersion)];
 
     private static readonly JsonSerializerOptions AuditJson = new() { Converters = { new JsonStringEnumConverter() } };
 
@@ -42,6 +43,14 @@ public class AppDbContext(
 
     public void AddAudit(string entityType, object entityId, string action, Dictionary<string, object?> changes) =>
         AuditEntries.Add(NewAudit(entityType, entityId.ToString()!, action, changes));
+
+    /// <summary>Ends the open sessions of the user. The audit log says that the password changed, not to what.</summary>
+    public void SetPassword(User user, string hash)
+    {
+        user.PasswordHash = hash;
+        user.SessionVersion++;
+        AddAudit(nameof(User), user.Id, "Updated", new() { ["Password"] = "changed" });
+    }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {

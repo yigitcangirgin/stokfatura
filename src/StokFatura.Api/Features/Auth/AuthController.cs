@@ -1,7 +1,9 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using StokFatura.Api.Common;
 using StokFatura.Api.Data;
 using StokFatura.Api.Features.Users;
 
@@ -26,6 +28,28 @@ public class AuthController(AppDbContext db, IPasswordHasher<User> hasher, Token
             return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Invalid email or password.");
         }
 
+        return SignIn(user);
+    }
+
+    /// <summary>Ends every other session of the user; the answer holds a new token for this one.</summary>
+    [HttpPost("password")]
+    [Authorize]
+    [EnableRateLimiting(nameof(LoginLimit))]
+    public async Task<LoginResponse> ChangePassword(ChangePasswordRequest request)
+    {
+        var id = User.GetUserId();
+        var user = await db.Users.Include(u => u.Roles).SingleAsync(u => u.Id == id);
+        if (hasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword) == PasswordVerificationResult.Failed)
+        {
+            throw new UnprocessableException("The current password is wrong.");
+        }
+        db.SetPassword(user, hasher.HashPassword(user, request.NewPassword));
+        await db.SaveChangesAsync();
+        return SignIn(user);
+    }
+
+    private LoginResponse SignIn(User user)
+    {
         var (token, expiresAt) = tokens.Create(user);
         return new LoginResponse(token, expiresAt, user.Id, user.FullName, user.Roles.Select(r => r.Role).Order().ToArray());
     }

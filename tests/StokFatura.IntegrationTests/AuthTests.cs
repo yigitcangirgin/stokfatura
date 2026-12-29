@@ -103,4 +103,42 @@ public class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await holder.GetAsync("/api/products")).StatusCode);
     }
+
+    [Fact]
+    public async Task Changing_the_password_keeps_this_session_and_ends_the_others()
+    {
+        var admin = await factory.AdminClientAsync();
+        const string email = "own-password@example.com";
+        (await admin.PostAsJsonAsync("/api/users", new { email, fullName = "Own", password = "Passw0rd!", roles = new[] { Role.Sales } })).EnsureSuccessStatusCode();
+        var here = await factory.LoginAsync(email, "Passw0rd!");
+        var elsewhere = await factory.LoginAsync(email, "Passw0rd!");
+
+        var res = await here.PostAsJsonAsync("/api/auth/password", new { currentPassword = "Passw0rd!", newPassword = "Better-Passw0rd" });
+
+        var session = await res.Content.ReadFromJsonAsync<LoginResponse>(ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await elsewhere.GetAsync("/api/products")).StatusCode);
+        here.DefaultRequestHeaders.Authorization = new("Bearer", session!.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, (await here.GetAsync("/api/products")).StatusCode);
+        await factory.LoginAsync(email, "Better-Passw0rd");
+    }
+
+    [Theory]
+    [InlineData("wrong", "Better-Passw0rd", HttpStatusCode.UnprocessableEntity)]
+    [InlineData("Passw0rd!", "short", HttpStatusCode.BadRequest)]
+    public async Task A_refused_password_change_changes_nothing(string current, string next, HttpStatusCode expected)
+    {
+        var client = await factory.ClientAsAsync(Role.Sales);
+
+        var res = await client.PostAsJsonAsync("/api/auth/password", new { currentPassword = current, newPassword = next });
+
+        Assert.Equal(expected, res.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/products")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Changing_the_password_needs_a_token()
+    {
+        var res = await factory.CreateClient().PostAsJsonAsync("/api/auth/password", new { currentPassword = "a", newPassword = "Passw0rd!" });
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+    }
 }

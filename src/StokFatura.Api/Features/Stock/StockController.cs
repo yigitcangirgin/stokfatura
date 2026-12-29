@@ -24,7 +24,8 @@ public class StockController(AppDbContext db, StockService stock) : ControllerBa
         return await balances
             .OrderBy(b => b.Product.Sku)
             .Select(b => new StockRowDto(b.ProductId, b.Product.Sku, b.Product.Name, b.Quantity,
-                b.Product.CriticalStockLevel, b.Product.IsActive && b.Quantity < b.Product.CriticalStockLevel))
+                b.Product.CriticalStockLevel, b.Product.IsActive && b.Quantity < b.Product.CriticalStockLevel,
+                b.Product.IsActive))
             .ToListAsync();
     }
 
