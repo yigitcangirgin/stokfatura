@@ -15,10 +15,13 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
 
     public static readonly TimeSpan IdempotencyWindow = TimeSpan.FromHours(24);
 
+    /// <summary>A key without an invoice for this long belongs to a request that died, not to a slow one.</summary>
+    public static readonly TimeSpan AbandonedAfter = TimeSpan.FromMinutes(5);
+
     public async Task<(Invoice Invoice, bool Replayed)> CreateAsync(CreateInvoiceRequest request, int userId, string idempotencyKey)
     {
         var hash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request)));
-        var existingInvoiceId = await ReserveKeyAsync(userId, idempotencyKey, hash);
+        var (existingInvoiceId, reservedAt) = await ReserveKeyAsync(userId, idempotencyKey, hash);
         if (existingInvoiceId is not null)
         {
             return (await FindAsync(existingInvoiceId.Value), true);
@@ -26,19 +29,20 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
 
         try
         {
-            return (await CreateAsync(request, userId, (userId, idempotencyKey)), false);
+            return (await CreateAsync(request, userId, (userId, idempotencyKey, reservedAt)), false);
         }
         catch
         {
             db.ChangeTracker.Clear();
             await db.IdempotencyKeys
-                .Where(k => k.UserId == userId && k.Key == idempotencyKey && k.InvoiceId == null)
+                .Where(k => k.UserId == userId && k.Key == idempotencyKey && k.CreatedAt == reservedAt && k.InvoiceId == null)
                 .ExecuteDeleteAsync();
             throw;
         }
     }
 
-    public async Task<Invoice> CreateAsync(CreateInvoiceRequest request, int userId, (int UserId, string Key)? idempotencyKey = null)
+    public async Task<Invoice> CreateAsync(CreateInvoiceRequest request, int userId,
+        (int UserId, string Key, DateTimeOffset ReservedAt)? idempotencyKey = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
 
@@ -79,6 +83,7 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
         }
 
         var totals = VatCalculator.Totals(lines.Select(l => (l.VatRate, new LineAmounts(l.NetAmount, l.VatAmount))));
+        Money.EnsureStorable(totals.Grand);
         var issuedAt = clock.GetUtcNow().ToOffset(TurkeyOffset);
         var sequence = await NextNumberAsync(issuedAt.Year);
         var invoice = new Invoice
@@ -96,7 +101,7 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
         db.Invoices.Add(invoice);
         await db.SaveChangesAsync();
 
-        foreach (var line in lines)
+        foreach (var line in StockService.InLockOrder(lines, l => l.ProductId))
         {
             await stock.RemoveAsync(line.ProductId, line.Quantity, MovementType.Sale, userId,
                 new MovementSource(nameof(Invoice), invoice.Id));
@@ -104,9 +109,15 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
 
         if (idempotencyKey is { } key)
         {
-            await db.IdempotencyKeys
-                .Where(k => k.UserId == key.UserId && k.Key == key.Key)
+            var kept = await db.IdempotencyKeys
+                .Where(k => k.UserId == key.UserId && k.Key == key.Key && k.CreatedAt == key.ReservedAt)
                 .ExecuteUpdateAsync(s => s.SetProperty(k => k.InvoiceId, invoice.Id));
+            if (kept == 0)
+            {
+                // This request was so slow that a repeat took the key over. Only that one may issue the invoice.
+                throw new ConflictException(
+                    "A request with this Idempotency-Key is still being processed.", ErrorCodes.RequestInProgress);
+            }
         }
 
         await tx.CommitAsync();
@@ -136,7 +147,7 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
         });
         await db.SaveChangesAsync();
 
-        foreach (var line in invoice.Lines)
+        foreach (var line in StockService.InLockOrder(invoice.Lines, l => l.ProductId))
         {
             await stock.AddAsync(line.ProductId, line.Quantity, MovementType.InvoiceCancellation, userId,
                 new MovementSource(nameof(Invoice), invoice.Id));
@@ -145,7 +156,7 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
         return invoice;
     }
 
-    private async Task<int?> ReserveKeyAsync(int userId, string key, string hash)
+    private async Task<(int? InvoiceId, DateTimeOffset ReservedAt)> ReserveKeyAsync(int userId, string key, string hash)
     {
         while (true)
         {
@@ -155,7 +166,7 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
             try
             {
                 await db.SaveChangesAsync();
-                return null;
+                return (null, now);
             }
             catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
             {
@@ -174,12 +185,21 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
                     .ExecuteDeleteAsync();
                 continue;
             }
+            if (existing.InvoiceId is null && existing.CreatedAt < now - AbandonedAfter)
+            {
+                // Waits for a transaction that is just linking the key, and then deletes nothing.
+                await db.IdempotencyKeys
+                    .Where(k => k.UserId == userId && k.Key == key && k.CreatedAt == existing.CreatedAt && k.InvoiceId == null)
+                    .ExecuteDeleteAsync();
+                continue;
+            }
             if (existing.RequestHash != hash)
             {
                 throw new UnprocessableException("This Idempotency-Key was already used with a different request body.");
             }
-            return existing.InvoiceId
-                ?? throw new ConflictException(
+            return existing.InvoiceId is { } invoiceId
+                ? (invoiceId, existing.CreatedAt)
+                : throw new ConflictException(
                     "A request with this Idempotency-Key is still being processed.", ErrorCodes.RequestInProgress);
         }
     }

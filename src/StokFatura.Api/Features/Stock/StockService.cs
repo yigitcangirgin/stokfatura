@@ -7,8 +7,14 @@ namespace StokFatura.Api.Features.Stock;
 
 public record MovementSource(string Type, int Id);
 
+/// <summary>
+/// Changes balances one product at a time. Callers with several products go through them in
+/// <see cref="InLockOrder"/>, so that two transactions never wait for each other's rows.
+/// </summary>
 public class StockService(AppDbContext db, TimeProvider clock)
 {
+    public static IEnumerable<T> InLockOrder<T>(IEnumerable<T> lines, Func<T, int> productId) => lines.OrderBy(productId);
+
     public async Task AddAsync(int productId, decimal quantity, MovementType type, int userId,
         MovementSource? source = null, string? reason = null)
     {

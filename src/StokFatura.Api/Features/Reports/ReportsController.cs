@@ -65,8 +65,9 @@ public class ReportsController(AppDbContext db) : ControllerBase
 
     private bool TryGetRange(DateOnly from, DateOnly to, out DateTimeOffset start, out DateTimeOffset end)
     {
-        start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), InvoiceService.TurkeyOffset);
-        end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), InvoiceService.TurkeyOffset);
+        // The first and last day of the calendar have no neighbour to shift the time zone into.
+        start = from == DateOnly.MinValue ? DateTimeOffset.MinValue : StartOf(from);
+        end = to == DateOnly.MaxValue ? DateTimeOffset.MaxValue : StartOf(to.AddDays(1));
         if (to < from)
         {
             ModelState.AddModelError(nameof(to), "'to' must be on or after 'from'.");
@@ -74,4 +75,6 @@ public class ReportsController(AppDbContext db) : ControllerBase
         }
         return true;
     }
+
+    private static DateTimeOffset StartOf(DateOnly day) => new(day.ToDateTime(TimeOnly.MinValue), InvoiceService.TurkeyOffset);
 }

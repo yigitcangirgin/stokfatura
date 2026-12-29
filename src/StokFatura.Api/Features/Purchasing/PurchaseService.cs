@@ -138,7 +138,7 @@ public class PurchaseService(AppDbContext db, StockService stock, TimeProvider c
             : PurchaseStatus.PartiallyReceived);
         await db.SaveChangesAsync();
 
-        foreach (var receipt in request.Lines)
+        foreach (var receipt in StockService.InLockOrder(request.Lines, l => l.ProductId))
         {
             await stock.AddAsync(receipt.ProductId, receipt.Quantity, MovementType.PurchaseReceipt, userId,
                 new MovementSource(nameof(PurchaseOrder), order.Id));
@@ -185,5 +185,6 @@ public class PurchaseService(AppDbContext db, StockService stock, TimeProvider c
 
         order.SupplierId = supplier.Id;
         order.Total = order.Lines.Sum(l => Math.Round(l.Quantity * l.UnitCost, 2, MidpointRounding.AwayFromZero));
+        Money.EnsureStorable(order.Total);
     }
 }
