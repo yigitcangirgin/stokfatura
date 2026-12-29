@@ -18,11 +18,11 @@ public record InvoiceLineDto(
     int VatRate, decimal NetAmount, decimal VatAmount);
 
 public record InvoiceDto(
-    int Id, string Number, int CustomerId, DateTimeOffset IssuedAt, InvoiceStatus Status, DateTimeOffset? CancelledAt,
+    int Id, string Number, int CustomerId, string CustomerTitle, DateTimeOffset IssuedAt, InvoiceStatus Status, DateTimeOffset? CancelledAt,
     decimal NetTotal, decimal VatTotal, decimal GrandTotal, List<InvoiceLineDto> Lines, IReadOnlyList<VatBreakdown> VatBreakdown)
 {
-    public static InvoiceDto From(Invoice i) => new(
-        i.Id, i.Number, i.CustomerId, i.IssuedAt, i.Status, i.CancelledAt, i.NetTotal, i.VatTotal, i.GrandTotal,
+    public static InvoiceDto From(Invoice i, string customerTitle) => new(
+        i.Id, i.Number, i.CustomerId, customerTitle, i.IssuedAt, i.Status, i.CancelledAt, i.NetTotal, i.VatTotal, i.GrandTotal,
         i.Lines.Select(l => new InvoiceLineDto(l.ProductId, l.Description, l.Unit, l.Quantity, l.UnitPrice,
             l.DiscountPercent, l.VatRate, l.NetAmount, l.VatAmount)).ToList(),
         VatCalculator.Totals(i.Lines.Select(l => (l.VatRate, new LineAmounts(l.NetAmount, l.VatAmount)))).ByRate);

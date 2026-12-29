@@ -22,6 +22,6 @@ public class AuthController(AppDbContext db, IPasswordHasher<User> hasher, Token
         }
 
         var (token, expiresAt) = tokens.Create(user);
-        return new LoginResponse(token, expiresAt);
+        return new LoginResponse(token, expiresAt, user.Id, user.FullName, user.Roles.Select(r => r.Role).Order().ToArray());
     }
 }

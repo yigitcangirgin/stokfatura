@@ -14,9 +14,30 @@ public class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
             new { email = ApiFactory.AdminEmail, password = ApiFactory.AdminPassword });
 
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        var body = await res.Content.ReadFromJsonAsync<LoginResponse>();
+        var body = await res.Content.ReadFromJsonAsync<LoginResponse>(ApiFactory.Json);
         Assert.False(string.IsNullOrEmpty(body!.AccessToken));
         Assert.True(body.ExpiresAt > DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public async Task Login_returns_who_signed_in()
+    {
+        var admin = await factory.AdminClientAsync();
+        (await admin.PostAsJsonAsync("/api/users", new
+        {
+            email = "two-hats@example.com",
+            fullName = "Ayşe Yıldız",
+            password = "Passw0rd!",
+            roles = new[] { Role.Purchasing, Role.Approver }
+        })).EnsureSuccessStatusCode();
+
+        var res = await factory.CreateClient().PostAsJsonAsync("/api/auth/login",
+            new { email = "two-hats@example.com", password = "Passw0rd!" });
+
+        var body = await res.Content.ReadFromJsonAsync<LoginResponse>(ApiFactory.Json);
+        Assert.True(body!.UserId > 0);
+        Assert.Equal("Ayşe Yıldız", body.FullName);
+        Assert.Equal([Role.Purchasing, Role.Approver], body.Roles);
     }
 
     [Fact]

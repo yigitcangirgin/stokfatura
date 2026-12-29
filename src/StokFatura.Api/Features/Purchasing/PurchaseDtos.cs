@@ -1,5 +1,8 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 using StokFatura.Api.Common;
+using StokFatura.Api.Data;
+using StokFatura.Api.Features.Products;
 using StokFatura.Domain.Purchasing;
 
 namespace StokFatura.Api.Features.Purchasing;
@@ -33,13 +36,33 @@ public record ReceiptRequest([Required, MinLength(1)] ReceiptLineRequest[] Lines
     }
 }
 
-public record PurchaseOrderLineDto(int ProductId, decimal Quantity, decimal UnitCost, decimal ReceivedQuantity);
+public record PurchaseOrderLineDto(
+    int ProductId, string Sku, string Name, Unit Unit, decimal Quantity, decimal UnitCost, decimal ReceivedQuantity);
 
 public record PurchaseOrderDto(
-    int Id, int SupplierId, PurchaseStatus Status, decimal Total, int CreatedByUserId, int? ApprovedByUserId,
+    int Id, int SupplierId, string SupplierTitle, PurchaseStatus Status, decimal Total,
+    int CreatedByUserId, string CreatedByName, int? ApprovedByUserId, string? ApprovedByName,
     DateTimeOffset CreatedAt, List<PurchaseOrderLineDto> Lines)
 {
-    public static PurchaseOrderDto From(PurchaseOrder o) => new(
-        o.Id, o.SupplierId, o.Status, o.Total, o.CreatedByUserId, o.ApprovedByUserId, o.CreatedAt,
-        o.Lines.Select(l => new PurchaseOrderLineDto(l.ProductId, l.Quantity, l.UnitCost, l.ReceivedQuantity)).ToList());
+    /// <summary>Maps orders with the names behind their ids, reading each referenced table once.</summary>
+    public static async Task<List<PurchaseOrderDto>> FromAsync(AppDbContext db, IReadOnlyCollection<PurchaseOrder> orders)
+    {
+        var supplierIds = orders.Select(o => o.SupplierId).Distinct().ToList();
+        var userIds = orders.Select(o => o.CreatedByUserId)
+            .Concat(orders.Select(o => o.ApprovedByUserId).OfType<int>()).Distinct().ToList();
+        var productIds = orders.SelectMany(o => o.Lines).Select(l => l.ProductId).Distinct().ToList();
+
+        var suppliers = await db.Suppliers.Where(s => supplierIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Title);
+        var users = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName);
+        var products = await db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+
+        return orders.Select(o => new PurchaseOrderDto(
+            o.Id, o.SupplierId, suppliers[o.SupplierId], o.Status, o.Total,
+            o.CreatedByUserId, users[o.CreatedByUserId],
+            o.ApprovedByUserId, o.ApprovedByUserId is { } approver ? users[approver] : null,
+            o.CreatedAt,
+            o.Lines.Select(l => new PurchaseOrderLineDto(
+                l.ProductId, products[l.ProductId].Sku, products[l.ProductId].Name, products[l.ProductId].Unit,
+                l.Quantity, l.UnitCost, l.ReceivedQuantity)).ToList())).ToList();
+    }
 }

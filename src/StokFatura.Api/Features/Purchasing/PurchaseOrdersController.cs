@@ -16,67 +16,71 @@ public class PurchaseOrdersController(AppDbContext db, PurchaseService purchases
     private const string Approvers = "Admin,Approver";
 
     [HttpGet]
-    public Task<PagedResult<PurchaseOrderDto>> List(PurchaseStatus? status, [FromQuery] PageQuery query)
+    public async Task<PagedResult<PurchaseOrderDto>> List(PurchaseStatus? status, [FromQuery] PageQuery query)
     {
         var orders = db.PurchaseOrders.AsNoTracking().Include(o => o.Lines).AsQueryable();
         if (status is not null)
         {
             orders = orders.Where(o => o.Status == status);
         }
-        return query.ToPageAsync(orders.OrderByDescending(o => o.Id), PurchaseOrderDto.From);
+        var page = await query.ToPageAsync(orders.OrderByDescending(o => o.Id), o => o);
+        return new PagedResult<PurchaseOrderDto>(
+            await PurchaseOrderDto.FromAsync(db, page.Items), page.Page, page.PageSize, page.TotalCount);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<PurchaseOrderDto> Get(int id) => PurchaseOrderDto.From(await purchases.FindAsync(id));
+    public async Task<PurchaseOrderDto> Get(int id) => await DtoAsync(await purchases.FindAsync(id));
 
     [HttpPost]
     [Authorize(Roles = Buyers)]
     public async Task<ActionResult<PurchaseOrderDto>> Create(SavePurchaseOrderRequest request)
     {
         var order = await purchases.CreateAsync(request, User.GetUserId());
-        return Created($"/api/purchase-orders/{order.Id}", PurchaseOrderDto.From(order));
+        return Created($"/api/purchase-orders/{order.Id}", await DtoAsync(order));
     }
 
     [HttpPut("{id:int}")]
     [Authorize(Roles = Buyers)]
     public async Task<PurchaseOrderDto> Update(int id, SavePurchaseOrderRequest request) =>
-        PurchaseOrderDto.From(await purchases.UpdateAsync(id, request, User.GetUserId()));
+        await DtoAsync(await purchases.UpdateAsync(id, request, User.GetUserId()));
 
     [HttpPost("{id:int}/submit")]
     [Authorize(Roles = Buyers)]
-    public async Task<PurchaseOrderDto> Submit(int id) => PurchaseOrderDto.From(await purchases.SubmitAsync(id));
+    public async Task<PurchaseOrderDto> Submit(int id) => await DtoAsync(await purchases.SubmitAsync(id));
 
     [HttpPost("{id:int}/approve")]
     [Authorize(Roles = Approvers)]
     public async Task<PurchaseOrderDto> Approve(int id) =>
-        PurchaseOrderDto.From(await purchases.DecideAsync(id, true, User.GetUserId()));
+        await DtoAsync(await purchases.DecideAsync(id, true, User.GetUserId()));
 
     [HttpPost("{id:int}/reject")]
     [Authorize(Roles = Approvers)]
     public async Task<PurchaseOrderDto> Reject(int id) =>
-        PurchaseOrderDto.From(await purchases.DecideAsync(id, false, User.GetUserId()));
+        await DtoAsync(await purchases.DecideAsync(id, false, User.GetUserId()));
 
     [HttpPost("{id:int}/reopen")]
     [Authorize(Roles = Buyers)]
     public async Task<PurchaseOrderDto> Reopen(int id) =>
-        PurchaseOrderDto.From(await purchases.ReopenAsync(id, User.GetUserId()));
+        await DtoAsync(await purchases.ReopenAsync(id, User.GetUserId()));
 
     [HttpPost("{id:int}/order")]
     [Authorize(Roles = Buyers)]
     public async Task<PurchaseOrderDto> Order(int id) =>
-        PurchaseOrderDto.From(await purchases.MoveAsync(id, PurchaseStatus.Ordered));
+        await DtoAsync(await purchases.MoveAsync(id, PurchaseStatus.Ordered));
 
     [HttpPost("{id:int}/receipts")]
     [Authorize(Roles = "Admin,Warehouse")]
     public async Task<PurchaseOrderDto> Receive(int id, ReceiptRequest request) =>
-        PurchaseOrderDto.From(await purchases.ReceiveAsync(id, request, User.GetUserId()));
+        await DtoAsync(await purchases.ReceiveAsync(id, request, User.GetUserId()));
 
     [HttpPost("{id:int}/close")]
     [Authorize(Roles = Buyers)]
     public async Task<PurchaseOrderDto> Close(int id) =>
-        PurchaseOrderDto.From(await purchases.MoveAsync(id, PurchaseStatus.Closed));
+        await DtoAsync(await purchases.MoveAsync(id, PurchaseStatus.Closed));
 
     [HttpPost("{id:int}/cancel")]
     [Authorize(Roles = Buyers)]
-    public async Task<PurchaseOrderDto> Cancel(int id) => PurchaseOrderDto.From(await purchases.CancelAsync(id));
+    public async Task<PurchaseOrderDto> Cancel(int id) => await DtoAsync(await purchases.CancelAsync(id));
+
+    private async Task<PurchaseOrderDto> DtoAsync(PurchaseOrder order) => (await PurchaseOrderDto.FromAsync(db, [order]))[0];
 }

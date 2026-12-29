@@ -78,7 +78,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         var client = CreateClient();
         var res = await client.PostAsJsonAsync("/api/auth/login", new { email, password });
         res.EnsureSuccessStatusCode();
-        var body = await res.Content.ReadFromJsonAsync<LoginResponse>();
+        var body = await res.Content.ReadFromJsonAsync<LoginResponse>(Json);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body!.AccessToken);
         return client;
     }

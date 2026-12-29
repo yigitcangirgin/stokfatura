@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using StokFatura.Api.Common;
 using StokFatura.Api.Features.Purchasing;
 using StokFatura.Api.Features.Users;
 using StokFatura.Domain.Purchasing;
@@ -58,6 +59,31 @@ public class PurchaseOrdersTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var submitted = await ActAsync(buyer, order.Id, "submit");
 
         Assert.Equal(PurchaseStatus.PendingApproval, submitted.Status);
+    }
+
+    [Fact]
+    public async Task Orders_carry_display_names()
+    {
+        var admin = await factory.AdminClientAsync();
+        var supplier = await TestData.CreateSupplierAsync(admin, "Marmara Toner Ltd. Şti.");
+        var product = await TestData.CreateProductAsync(admin);
+        var buyer = await factory.ClientAsAsync(Role.Purchasing);
+        var approver = await factory.ClientAsAsync(Role.Approver);
+        var order = await CreateAsync(buyer, supplier.Id, product.Id, 150m, 460m);
+        await ActAsync(buyer, order.Id, "submit");
+
+        var page = await approver.GetFromJsonAsync<PagedResult<PurchaseOrderDto>>(
+            "/api/purchase-orders?status=PendingApproval&pageSize=100", ApiFactory.Json);
+        var listed = page!.Items.Single(o => o.Id == order.Id);
+        Assert.Equal("Marmara Toner Ltd. Şti.", listed.SupplierTitle);
+        Assert.Equal("Test User", listed.CreatedByName);
+        Assert.Null(listed.ApprovedByName);
+        var line = Assert.Single(listed.Lines);
+        Assert.Equal((product.Sku, product.Name, product.Unit), (line.Sku, line.Name, line.Unit));
+
+        var approved = await ActAsync(approver, order.Id, "approve");
+        Assert.Equal("Marmara Toner Ltd. Şti.", approved.SupplierTitle);
+        Assert.Equal("Test User", approved.ApprovedByName);
     }
 
     [Fact]

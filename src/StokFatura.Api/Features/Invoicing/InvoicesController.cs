@@ -16,7 +16,7 @@ public class InvoicesController(AppDbContext db, InvoiceService invoices, IOptio
     private const string Sellers = "Admin,Sales";
 
     [HttpGet]
-    public Task<PagedResult<InvoiceDto>> List(InvoiceStatus? status, int? customerId, [FromQuery] PageQuery query)
+    public async Task<PagedResult<InvoiceDto>> List(InvoiceStatus? status, int? customerId, [FromQuery] PageQuery query)
     {
         var list = db.Invoices.AsNoTracking().Include(i => i.Lines).AsQueryable();
         if (status is not null)
@@ -31,11 +31,15 @@ public class InvoicesController(AppDbContext db, InvoiceService invoices, IOptio
         {
             list = list.Where(i => i.Number.Contains(query.Search.Trim()));
         }
-        return query.ToPageAsync(list.OrderByDescending(i => i.Id), InvoiceDto.From);
+        var page = await query.ToPageAsync(list.OrderByDescending(i => i.Id), i => i);
+        var customerIds = page.Items.Select(i => i.CustomerId).Distinct().ToList();
+        var titles = await db.Customers.Where(c => customerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Title);
+        return new PagedResult<InvoiceDto>(
+            page.Items.Select(i => InvoiceDto.From(i, titles[i.CustomerId])).ToList(), page.Page, page.PageSize, page.TotalCount);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<InvoiceDto> Get(int id) => InvoiceDto.From(await invoices.FindAsync(id));
+    public async Task<InvoiceDto> Get(int id) => await DtoAsync(await invoices.FindAsync(id));
 
     [HttpPost]
     [Authorize(Roles = Sellers)]
@@ -46,11 +50,12 @@ public class InvoicesController(AppDbContext db, InvoiceService invoices, IOptio
         if (string.IsNullOrWhiteSpace(idempotencyKey))
         {
             var invoice = await invoices.CreateAsync(request, User.GetUserId());
-            return Created($"/api/invoices/{invoice.Id}", InvoiceDto.From(invoice));
+            return Created($"/api/invoices/{invoice.Id}", await DtoAsync(invoice));
         }
 
         var (result, replayed) = await invoices.CreateAsync(request, User.GetUserId(), idempotencyKey.Trim());
-        return replayed ? Ok(InvoiceDto.From(result)) : Created($"/api/invoices/{result.Id}", InvoiceDto.From(result));
+        var dto = await DtoAsync(result);
+        return replayed ? Ok(dto) : Created($"/api/invoices/{result.Id}", dto);
     }
 
     [HttpGet("{id:int}/ubl")]
@@ -78,5 +83,8 @@ public class InvoicesController(AppDbContext db, InvoiceService invoices, IOptio
 
     [HttpPost("{id:int}/cancel")]
     [Authorize(Roles = Sellers)]
-    public async Task<InvoiceDto> Cancel(int id) => InvoiceDto.From(await invoices.CancelAsync(id, User.GetUserId()));
+    public async Task<InvoiceDto> Cancel(int id) => await DtoAsync(await invoices.CancelAsync(id, User.GetUserId()));
+
+    private async Task<InvoiceDto> DtoAsync(Invoice invoice) => InvoiceDto.From(
+        invoice, await db.Customers.Where(c => c.Id == invoice.CustomerId).Select(c => c.Title).SingleAsync());
 }

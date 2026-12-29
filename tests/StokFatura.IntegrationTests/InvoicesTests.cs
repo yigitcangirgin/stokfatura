@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
+using StokFatura.Api.Common;
 using StokFatura.Api.Features.Invoicing;
 using StokFatura.Api.Features.Users;
 
@@ -46,6 +47,20 @@ public class InvoicesTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(147.42m, invoice.GrandTotal);
         Assert.Equal(InvoiceStatus.Issued, invoice.Status);
         Assert.Equal(97m, await TestData.BalanceAsync(sales, productId));
+    }
+
+    [Fact]
+    public async Task Invoices_carry_the_customer_title()
+    {
+        var (sales, customerId, productId) = await SetupAsync();
+
+        var issued = await IssueAsync(sales, customerId, productId, 1m);
+        var single = await sales.GetFromJsonAsync<InvoiceDto>($"/api/invoices/{issued.Id}", ApiFactory.Json);
+        var page = await sales.GetFromJsonAsync<PagedResult<InvoiceDto>>($"/api/invoices?search={issued.Number}", ApiFactory.Json);
+
+        Assert.Equal("Manisa Ofis A.Ş.", issued.CustomerTitle);
+        Assert.Equal("Manisa Ofis A.Ş.", single!.CustomerTitle);
+        Assert.Equal("Manisa Ofis A.Ş.", Assert.Single(page!.Items).CustomerTitle);
     }
 
     [Fact]
