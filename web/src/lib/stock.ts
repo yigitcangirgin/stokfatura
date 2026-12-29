@@ -1,5 +1,12 @@
-import type { StockRow } from '../api/types'
+import type { StockMovement, StockRow } from '../api/types'
 import { quantity as format } from './format'
+
+export const movementName: Record<StockMovement['type'], string> = {
+  PurchaseReceipt: 'Mal kabul',
+  Sale: 'Satış',
+  InvoiceCancellation: 'Fatura iptali',
+  Adjustment: 'Düzeltme',
+}
 
 /** Height of the stock line as a share of the chart height. */
 export const LINE = 0.27

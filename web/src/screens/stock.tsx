@@ -1,13 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
-import { get } from '../api/client'
+import * as m from 'motion/react-m'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { get, getAll } from '../api/client'
 import type { Paged, Product, StockMovement, StockRow } from '../api/types'
+import { Choice } from '../choice'
 import { LoadStatus } from '../components'
-import { date, money, quantity, unitName } from '../lib/format'
-import { barHeight, chartRows, closeness, distance, LINE, matches } from '../lib/stock'
+import { date, money, quantity, rounded, unitName } from '../lib/format'
+import { DAY, daysToLine, stockHistory } from '../lib/history'
+import { barHeight, chartRows, closeness, distance, LINE, matches, movementName } from '../lib/stock'
 import { useLoad } from '../lib/useLoad'
 import { usePendingOrders } from '../shell'
 import { Table } from '../table'
+
+const HistoryChart = lazy(() => import('../charts').then(({ HistoryChart }) => ({ default: HistoryChart })))
 
 /** A shorter bar has no room for its number inside. */
 const LABEL_ROOM = 0.11
@@ -16,7 +21,8 @@ export function Stock() {
   const stock = useLoad(() => get<StockRow[]>('/api/stock'), 'stock')
   const [search, setSearch] = useState('')
   const [onlyLow, setOnlyLow] = useState(false)
-  const [picked, setPicked] = useState<number>()
+  const [params] = useSearchParams()
+  const [picked, setPicked] = useState(Number(params.get('urun')))
 
   const all = stock.data ?? []
   const low = all.filter((row) => row.isCritical).length
@@ -55,7 +61,7 @@ export function Stock() {
             </label>
           </div>
           {rows.length === 0 && <p className="empty">Bu aramaya uyan ürün yok.</p>}
-          {inChart.length > 0 && <Chart rows={inChart} selected={selected?.productId} onPick={setPicked} />}
+          {rows.length > 0 && <Chart rows={rows} selected={selected?.productId} onPick={setPicked} />}
           {selected && (
             <div className="products">
               <div className="detail" ref={detail} tabIndex={-1} role="group" aria-label={selected.name}>
@@ -79,35 +85,55 @@ interface Picking {
 /** The bars rise once after the app opens. On a screen people open all day, a repeat would only be a delay. */
 let chartHasRisen = false
 
-function Chart({ rows, selected, onPick }: Picking) {
+const views = { line: 'Çizgiye göre', amount: 'Stok miktarı', value: 'Satış değeri' }
+type View = keyof typeof views
+
+const explanation: Record<View, [title: string, note: string]> = {
+  line: ['Çizgisine en yakın ürünler', 'Çizginin üstünde ölçek sıkıştırılmıştır. Sayılar gerçek stok miktarıdır.'],
+  amount: ['Stoğu en çok ürünler', 'Çubuklar gerçek oranda. Her ürünün kendi stok çizgisi üstünde.'],
+  value: ['Stok değeri en yüksek ürünler', 'Stok miktarı ile bugünkü satış fiyatının çarpımı, KDV hariç TL.'],
+}
+
+function Chart({ rows: all, selected, onPick }: Picking) {
+  const [view, setView] = useState<View>(() => (chartRows(all).length > 0 ? 'line' : 'amount'))
+  const products = useLoad(async () => (view === 'value' ? await getAll<Product>('/api/products') : []), view === 'value' ? 'prices' : '')
+  const price = new Map(products.data?.map((product) => [product.id, product.salesPrice]))
+  const amount = (row: StockRow) => (view === 'value' ? row.quantity * (price.get(row.productId) ?? 0) : row.quantity)
+  const rows = view === 'line' ? chartRows(all) : all.toSorted((a, b) => amount(b) - amount(a)).slice(0, 15)
+  const largest = Math.max(...rows.map(amount)) || 1
+  const share = (row: StockRow) => (view === 'line' ? barHeight(row.quantity, row.criticalStockLevel) : amount(row) / largest)
+  const [title, note] = explanation[view]
   const [rises] = useState(!chartHasRisen)
   useEffect(() => {
     chartHasRisen = true
   }, [])
 
   return (
-    <section className={rises ? 'card levels rises' : 'card levels'} aria-label="Çizgisine en yakın ürünler">
+    <section className={rises ? 'card levels rises' : 'card levels'} aria-label={title}>
       <div className="levels-head">
-        <h2>Çizgisine en yakın ürünler</h2>
-        <p className="key">Stok çizgisi: ürünün kritik seviyesi</p>
+        <h2>{title}</h2>
+        <Choice label="Grafik görünümü" options={views} value={view} onChange={setView} />
       </div>
-      <p className="mute">Çizginin üstünde ölçek sıkıştırılmıştır. Sayılar gerçek stok miktarıdır.</p>
-      <div className="plot" style={{ '--columns': rows.length, '--line-at': LINE }}>
+      <p className="mute">{note}</p>
+      {view !== 'value' && <p className="key">Stok çizgisi: ürünün kritik seviyesi</p>}
+      {view === 'value' && <LoadStatus loads={[products]} />}
+      <div className={`plot by-${view}`} style={{ '--columns': rows.length, '--line-at': LINE }}>
         <div className="line" />
         {rows.map((row, i) => {
-          const share = barHeight(row.quantity, row.criticalStockLevel)
-          const labelInside = row.isCritical && share >= LABEL_ROOM
+          const height = share(row)
+          const labelInside = view === 'line' && row.isCritical && height >= LABEL_ROOM
           return (
-            <button key={row.productId} className={row.isCritical ? 'column low' : 'column'} style={{ '--i': i }}
+            <m.button layout="position" transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }} key={row.productId} className={row.isCritical ? 'column low' : 'column'} style={{ '--i': i }}
               aria-pressed={row.productId === selected} onClick={() => onPick(row.productId)}
-              aria-label={`${row.name}: stok ${quantity(row.quantity)}, çizgi ${quantity(row.criticalStockLevel)}${row.isCritical ? ', çizginin altında' : ''}`}>
+              aria-label={`${row.name}: stok ${quantity(row.quantity)}, çizgi ${quantity(row.criticalStockLevel)}${row.isCritical ? ', çizginin altında' : ''}${view === 'value' ? `, değeri ${money(amount(row))} TL` : ''}`}>
               <span className="column-area">
-                <span className="column-bar" style={{ '--share': share }}>
-                  <b className={labelInside ? 'inside' : ''}>{quantity(row.quantity)}</b>
+                <span className="column-bar" style={{ '--share': height }}>
+                  <b className={labelInside ? 'inside' : ''}>{view === 'value' ? rounded(amount(row)) : quantity(row.quantity)}</b>
                 </span>
+                {view === 'amount' && row.criticalStockLevel > 0 && <i className="own-line" style={{ '--at': row.criticalStockLevel / largest }} />}
               </span>
               <small>{row.name}</small>
-            </button>
+            </m.button>
           )
         })}
       </div>
@@ -135,13 +161,6 @@ function AllProducts({ rows, selected, onPick }: Picking) {
   )
 }
 
-const movementName: Record<StockMovement['type'], string> = {
-  PurchaseReceipt: 'Mal kabul',
-  Sale: 'Satış',
-  InvoiceCancellation: 'Fatura iptali',
-  Adjustment: 'Düzeltme',
-}
-
 function source(movement: StockMovement) {
   if (movement.sourceType === 'Invoice') return <Link to={`/fatura/${movement.sourceId}`}>Fatura</Link>
   if (movement.sourceType === 'PurchaseOrder') return `Sipariş #${movement.sourceId}`
@@ -151,10 +170,11 @@ function source(movement: StockMovement) {
 function Detail({ row }: { row: StockRow }) {
   const product = useLoad(() => get<Product>(`/api/products/${row.productId}`), 'product')
   const movements = useLoad(
-    () => get<Paged<StockMovement>>(`/api/stock/${row.productId}/movements?pageSize=20`), 'movements')
+    () => get<Paged<StockMovement>>(`/api/stock/${row.productId}/movements?pageSize=100`), 'movements')
   const waiting = usePendingOrders().data?.find((order) => order.lines.some((line) => line.productId === row.productId))
   const waitingLine = waiting?.lines.find((line) => line.productId === row.productId)
   const unit = product.data ? unitName[product.data.unit] : ''
+  const left = movements.data && daysToLine(row.quantity, row.criticalStockLevel, movements.data.items)
 
   return (
     <>
@@ -174,6 +194,7 @@ function Detail({ row }: { row: StockRow }) {
             <><dt>Satış fiyatı</dt><dd>{money(product.data.salesPrice)} TL + %{product.data.vatRate} KDV</dd></>
           )}
         </dl>
+        {left !== undefined && <p className="info">Son 90 günün satış hızıyla yaklaşık {quantity(left)} gün sonra çizgiye iner.</p>}
         <LoadStatus loads={[product]} />
         {waiting && waitingLine && (
           <p className={row.isCritical ? 'warn' : 'info'}>
@@ -182,13 +203,14 @@ function Detail({ row }: { row: StockRow }) {
           </p>
         )}
       </section>
+      {movements.data && movements.data.items.length > 0 && <History row={row} movements={movements.data} unit={unit} />}
       <section className="card pad">
         <h2>Son hareketler</h2>
         <LoadStatus loads={[movements]} bars={6} />
         {movements.data?.items.length === 0 && <p className="empty">Bu üründe henüz hareket yok.</p>}
         {movements.data && movements.data.items.length > 0 && (
-          <div className="movements" tabIndex={0} role="region" aria-label="Son 20 hareket">
-            <Table className="movement-list" rows={movements.data.items} id={(movement) => movement.id} columns={[
+          <div className="movements" tabIndex={0} role="region" aria-label="Son hareketler">
+            <Table className="movement-list" rows={movements.data.items.slice(0, 20)} id={(movement) => movement.id} columns={[
               { header: 'Tarih', cell: (movement) => <span className="nowrap">{date(movement.createdAt)}</span> },
               { header: 'Hareket', heading: true, cell: (movement) => movementName[movement.type] },
               { header: 'Kaynak', cell: source },
@@ -198,5 +220,26 @@ function Detail({ row }: { row: StockRow }) {
         )}
       </section>
     </>
+  )
+}
+
+const spans = { '30': '30 gün', '90': '90 gün', all: 'Tümü' }
+
+function History({ row, movements, unit }: { row: StockRow; movements: Paged<StockMovement>; unit: string }) {
+  const [span, setSpan] = useState<keyof typeof spans>('90')
+  const items = movements.items
+  // Older movements than the ones loaded would change the start of the curve, so it begins where they end.
+  const known = items.length < movements.totalCount ? Date.parse(items.at(-1)!.createdAt) : -Infinity
+  const from = Math.max(span === 'all' ? -Infinity : Date.now() - Number(span) * DAY, known)
+  return (
+    <section className="card pad">
+      <div className="heading">
+        <h2>Stok geçmişi</h2>
+        <Choice label="Geçmiş aralığı" options={spans} value={span} onChange={setSpan} />
+      </div>
+      <Suspense fallback={<div className="chart" style={{ height: 190 }} />}>
+        <HistoryChart key={span} points={stockHistory(row.quantity, items, from)} critical={row.criticalStockLevel} unit={unit} />
+      </Suspense>
+    </section>
   )
 }

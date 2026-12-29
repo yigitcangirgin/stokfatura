@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 export interface Load<T> {
   data: T | undefined
   error: unknown
+  /** The data shown is still that of the previous key. */
+  loading: boolean
   reload: () => void
 }
 
@@ -26,6 +28,7 @@ export function useLoad<T>(load: () => Promise<T>, key: string): Load<T> {
   return {
     data: state.data,
     error: state.error,
+    loading: state.key !== key,
     reload: useCallback(() => setAttempt((n) => n + 1), []),
   }
 }

@@ -20,6 +20,9 @@ const answers = {
   'GET /api/stock/10/movements': paged([
     { id: 2, type: 'Sale', quantity: -9, sourceType: 'Invoice', sourceId: 7, reason: null, createdAt: '2026-11-12T08:00:00Z' },
   ]),
+  'GET /api/reports/sales': { invoiceCount: 1, net: 2900, byRate: [] },
+  'GET /api/reports/sales-by': [{ key: '2026-12-01', label: 'A4 Fotokopi Kağıdı', invoiceCount: 1, net: 2900 }],
+  'GET /api/reports/purchases-by-supplier': [],
   'GET /api/invoices': paged([invoice]),
   'GET /api/invoices/26': invoice,
 }
@@ -33,6 +36,7 @@ async function violations() {
 
 test.each<[string, string, Role[], string | RegExp]>([
   ['sign-in', '/giris', [], 'Giriş yap'],
+  ['overview', '/ozet', ['Admin'], '%100'],
   ['stock', '/stok', ['Warehouse'], '640,00 TL + %20 KDV'],
   ['approvals', '/onay', ['Approver'], /Mal gelince çizginin/],
   ['invoices', '/fatura', ['Sales'], 'MRP2026000000026'],

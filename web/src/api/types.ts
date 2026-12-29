@@ -25,6 +25,26 @@ export interface StockRow {
   isCritical: boolean
 }
 
+export interface SalesReport {
+  invoiceCount: number
+  net: number
+  byRate: { rate: number; base: number; vat: number }[]
+}
+
+export interface SalesGroupRow {
+  key: string
+  label: string
+  invoiceCount: number
+  net: number
+}
+
+export interface SupplierPurchaseRow {
+  supplierId: number
+  title: string
+  orderCount: number
+  total: number
+}
+
 export interface StockMovement {
   id: number
   type: 'PurchaseReceipt' | 'Sale' | 'InvoiceCancellation' | 'Adjustment'

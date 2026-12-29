@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { fakeApi, open, paged, problem, products, stock, tonerOrder } from '../test/app'
 
@@ -102,4 +102,33 @@ test.each([
   const detail = screen.getByRole('group', { name: 'A4 Fotokopi Kağıdı' })
   if (moves) expect(detail).toHaveFocus()
   else expect(row).toHaveFocus()
+})
+
+test('the chart also shows real amounts and what the stock is worth', async () => {
+  fakeApi(answers)
+  const { user } = open('/stok', 'Warehouse')
+  await user.click(await screen.findByRole('radio', { name: 'Stok miktarı' }))
+  const amounts = screen.getByRole('region', { name: 'Stoğu en çok ürünler' })
+  expect(within(amounts).getAllByRole('button')[0]).toHaveAccessibleName(/A4 Fotokopi Kağıdı/)
+  expect(within(amounts).getByRole('button', { name: /Dergisi/ })).toBeInTheDocument()
+
+  await user.click(screen.getByRole('radio', { name: 'Satış değeri' }))
+  const worth = stock.find((row) => row.productId === 1)!.quantity * products[0]!.salesPrice
+  expect(await screen.findByRole('button', { name: new RegExp(`A4 Fotokopi.*değeri ${worth.toLocaleString('tr-TR')},00 TL`) })).toBeInTheDocument()
+})
+
+test('a link can open the screen on one product', async () => {
+  fakeApi(answers)
+  open('/stok?urun=1', 'Warehouse')
+  expect(await screen.findByRole('group', { name: 'A4 Fotokopi Kağıdı' })).toBeInTheDocument()
+})
+
+test('the stock history tells what happened at every step', async () => {
+  fakeApi(answers)
+  const { user } = open('/stok', 'Warehouse')
+  await user.click(await screen.findByRole('radio', { name: 'Tümü' }))
+  const history = await screen.findByRole('slider', { name: 'Stok geçmişi' })
+  expect(history).toHaveAttribute('aria-valuetext', expect.stringMatching(/Bugün$/))
+  fireEvent.change(history, { target: { value: 1 } })
+  expect(history).toHaveAttribute('aria-valuetext', expect.stringMatching(/^19 Eylül 2026: .* adet, Mal kabul \+120$/))
 })

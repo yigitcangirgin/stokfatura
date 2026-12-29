@@ -14,7 +14,7 @@ async function signInAs(roles: Role[]) {
 }
 
 test.each<[Role, string]>([
-  ['Purchasing', '/onay'], ['Approver', '/onay'], ['Sales', '/fatura'], ['Warehouse', '/stok'], ['Admin', '/stok'],
+  ['Purchasing', '/onay'], ['Approver', '/onay'], ['Sales', '/fatura'], ['Warehouse', '/stok'], ['Admin', '/ozet'],
 ])('%s starts at %s', async (role, path) => {
   const app = await signInAs([role])
   await waitFor(() => expect(app.at()).toBe(path))

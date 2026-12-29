@@ -1,10 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { LazyMotion, MotionConfig } from 'motion/react'
+import * as m from 'motion/react-m'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useOutletContext } from 'react-router'
 import { getAll } from './api/client'
 import { signOut, useSession } from './api/session'
 import type { PurchaseOrder, Role } from './api/types'
-import { ApprovalIcon, InvoiceIcon, StockIcon } from './icons'
+import { ApprovalIcon, InvoiceIcon, OverviewIcon, StockIcon } from './icons'
 import { useLoad, type Load } from './lib/useLoad'
+
+const motion = () => import('./motion').then((file) => file.default)
 
 const roleName: Record<Role, string> = {
   Admin: 'Yönetici',
@@ -16,6 +20,18 @@ const roleName: Record<Role, string> = {
 
 /** Orders waiting for approval: the menu counts them and two screens show them. */
 export const usePendingOrders = () => useOutletContext<Load<PurchaseOrder[]>>()
+
+/** The mark of the open screen slides from one menu item to the next. */
+const Tab = ({ to, children }: { to: string; children: ReactNode }) => (
+  <NavLink to={to}>
+    {({ isActive }) => (
+      <>
+        {isActive && <m.i className="mark" layoutId="open-screen" layoutDependency={to} transition={{ type: 'spring', duration: 0.4, bounce: 0.12 }} />}
+        {children}
+      </>
+    )}
+  </NavLink>
+)
 
 export function Shell() {
   const user = useSession()!
@@ -35,19 +51,21 @@ export function Shell() {
   }, [pathname])
 
   return (
-    <>
+    <LazyMotion features={motion} strict>
+      <MotionConfig reducedMotion="user">
       <a className="skip" href="#icerik" onClick={(e) => { e.preventDefault(); main.current?.focus() }}>İçeriğe geç</a>
       <header>
         <Link className="logo" to="/"><span>Restockline</span></Link>
         <nav aria-label="Ekranlar">
-          <NavLink to="/stok"><StockIcon />Stok</NavLink>
-          <NavLink to="/onay">
+          <Tab to="/ozet"><OverviewIcon /><span>Özet</span></Tab>
+          <Tab to="/stok"><StockIcon /><span>Stok</span></Tab>
+          <Tab to="/onay">
             <ApprovalIcon />
             <span className="wide">Satın alma onayı</span>
             <span className="narrow">Onay</span>
             {count > 0 && <b className="badge" aria-label={`${count} bekleyen`}>{count}</b>}
-          </NavLink>
-          <NavLink to="/fatura"><InvoiceIcon />Fatura</NavLink>
+          </Tab>
+          <Tab to="/fatura"><InvoiceIcon /><span>Fatura</span></Tab>
         </nav>
         <div className="who">
           {user.fullName}
@@ -59,6 +77,7 @@ export function Shell() {
         <div key={pathname} className="screen"><Outlet context={pending} /></div>
       </main>
       <ScrollRestoration />
-    </>
+      </MotionConfig>
+    </LazyMotion>
   )
 }

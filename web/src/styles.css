@@ -58,7 +58,10 @@ header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; a
 nav { display: flex; flex: 1; gap: 4px; }
 nav a { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 6px; color: var(--mute); text-decoration: none; white-space: nowrap; }
 nav a:hover { color: var(--ink); }
-nav a.active { background: var(--soft); color: var(--ink); }
+nav a { position: relative; }
+nav a > * { position: relative; }
+nav a.active { color: var(--ink); }
+nav .mark { position: absolute; inset: 0; border-radius: 6px; background: var(--soft); }
 .badge { padding: 1px 7px; border-radius: 9px; background: var(--line-dark); color: #fff; font-size: 12px; }
 .who { font-size: 14px; line-height: 1.3; text-align: right; }
 .who span { display: block; color: var(--mute); font-size: 13px; }
@@ -184,6 +187,7 @@ input.number { width: 84px; min-height: 36px; padding: 6px 8px; text-align: righ
 /* Stock levels. The chart area is 196px high with 24px above it for the numbers. */
 .levels { padding: 22px 24px 14px; }
 .levels-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; }
+.levels > .mute { margin: 6px 0 2px; }
 .key { display: flex; align-items: center; gap: 10px; color: var(--line-dark); font-size: 14px; font-weight: 700; }
 .key::before { content: ''; width: 34px; border-top: 2px solid var(--line); }
 .plot { position: relative; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 110px)); gap: 8px; margin-top: 8px; }
@@ -205,6 +209,80 @@ input.number { width: 84px; min-height: 36px; padding: 6px 8px; text-align: righ
 .column.low[aria-pressed='true'] .column-bar { --fill-color: var(--line-dark); }
 .column small { display: -webkit-box; overflow: hidden; width: 100%; padding-top: 7px; color: var(--mute); font-size: 12px; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .column[aria-pressed='true'] small { color: var(--ink); font-weight: 700; }
+
+/* Each product has its own line when the bars show real amounts. */
+.by-amount > .line, .by-value > .line { display: none; }
+.column-area { position: relative; }
+.own-line { position: absolute; right: 8%; bottom: calc(196px * var(--at)); left: 8%; border-top: 2px solid var(--line); box-shadow: 0 0 0 1px #fff; }
+.by-amount .column-bar b { bottom: max(100%, calc(196px * var(--own, 0))); }
+
+/* A few options of which one is on */
+.choice { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--page); }
+.choice label { position: relative; display: grid; place-items: center; min-height: 34px; padding: 4px 13px; border-radius: 7px; color: var(--mute); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.choice label:hover, .choice label:has(:checked) { color: var(--ink); }
+.choice label:has(:focus-visible) { outline: 3px solid var(--fill); outline-offset: 1px; }
+.choice input[type='radio'] { position: absolute; inset: 0; width: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choice i { position: absolute; inset: 0; border-radius: 7px; background: var(--card); box-shadow: 0 1px 3px #10302b33; }
+.choice span { position: relative; }
+
+/* Charts */
+.chart { position: relative; margin-top: 14px; border-radius: 8px; touch-action: pan-y; }
+.chart svg { display: block; overflow: visible; }
+.chart input[type='range'] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.chart:has(:focus-visible) { outline: 3px solid var(--fill); outline-offset: 4px; }
+.tick { fill: var(--mute); font: 500 12.5px 'Archivo Variable', system-ui, sans-serif; }
+.grid line { stroke: var(--rule); }
+.cursor { stroke: var(--edge); }
+.tip { position: absolute; top: -8px; z-index: 1; display: grid; padding: 8px 12px; border-radius: 8px; background: var(--ink); box-shadow: 0 6px 20px #10302b40; color: #fff; font-size: 13px; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.tip b { font-size: 15px; }
+.tip span { color: var(--soft); }
+.stock-line { fill: none; stroke: var(--fill); stroke-width: 2; stroke-linejoin: round; }
+.stock-area { fill: var(--soft); opacity: 0.6; }
+.under .stock-line { stroke: var(--line-dark); }
+.under .stock-area { opacity: 0.35; }
+.stock-dot { fill: var(--fill); stroke: #fff; stroke-width: 2; }
+.limit { stroke: var(--line); stroke-width: 2; }
+.stale { opacity: 0.5; }
+
+/* Overview: the sales stand on the dark ground of the sign-in page, everything else stays light. */
+.board { background: var(--ink); border-color: var(--ink); color: #fff; }
+.board-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; }
+.board .amount, .board .amount ~ p { color: var(--soft); }
+.board .big { color: #fff; font-size: 50px; line-height: 1.05; }
+.options { display: flex; flex-wrap: wrap; gap: 8px; }
+.board .choice { background: #ffffff1a; }
+.board .choice label { color: var(--soft); }
+.board .choice label:hover { color: #fff; }
+.board .choice label:has(:checked) { color: var(--ink); }
+.board .choice label:has(:focus-visible), .board .chart:has(:focus-visible), .board .scroll:focus-visible { outline-color: #fff; }
+.board .tick { fill: #b4cdc6; }
+.board .grid line { stroke: #ffffff24; }
+.board .tip { background: #fff; color: var(--ink); }
+.board .tip span { color: var(--mute); }
+.board .skeleton { background: none; }
+.board .skeleton i { background: #ffffff24; }
+.board .note { background: none; border-color: #ffffff80; }
+.sale { fill: #7fbcab; }
+.sale.active { fill: #fff; }
+.sale-line { fill: none; stroke: #9fd3c4; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.sale-area { fill: #7fbcab38; }
+.sale-dot { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+.scroll { max-height: 284px; margin-top: 14px; overflow-y: auto; }
+.board table { margin: 0; }
+.board th, .board td { border-color: #ffffff24; color: #fff; }
+.board th { position: sticky; top: 0; background: var(--ink); color: var(--soft); }
+.board tbody tr:hover td { background: #ffffff12; }
+.shares, .near { display: grid; gap: 14px; margin: 18px 0 0; padding: 0; list-style: none; }
+.shares li, .near li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 14px; }
+.shares i { grid-column: 1 / -1; height: 9px; border-radius: 0 4px 4px 0; background: var(--fill); transform-origin: left; }
+.shares .mute { display: inline-block; min-width: 38px; text-align: right; }
+.near .gap { display: inline-block; min-width: 92px; margin: 0; font-weight: 400; text-align: right; }
+.near a { color: var(--ink); text-decoration: none; }
+.near a:hover { text-decoration: underline; }
+.meter { position: relative; grid-column: 1 / -1; height: 9px; }
+.meter i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--soft); box-shadow: inset 0 0 0 1.5px var(--bar-edge); transform-origin: left; }
+.low .meter i { background: #d63a17; box-shadow: none; }
+.meter::after { content: ''; position: absolute; top: -3px; bottom: -3px; left: calc(100% * var(--line-at)); border-left: 2px solid var(--line); }
 
 /* Approval. The decision stays on the screen, however long the order is. */
 .decide { position: sticky; bottom: 16px; z-index: 1; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 24px; box-shadow: 0 2px 4px #10302b14, 0 12px 32px #10302b24; }
@@ -273,6 +351,10 @@ form .note { margin: 0; }
   input, select { transition: background-color var(--fast), border-color var(--fast), color var(--fast), transform var(--fast) var(--ease); }
   .primary:active:enabled, a.primary:active, .ghost:active:enabled, .orders button:active, .roles button:active { transform: scale(0.98); }
 
+  .column-bar { transition: height var(--slow) var(--ease), width var(--slow) var(--ease); }
+  .own-line { animation: stretch var(--slow) 200ms var(--ease) backwards; }
+  .stale, .chart { transition: opacity var(--base); }
+
   .screen { animation: enter var(--base) var(--ease); }
   .confirmed, .note, .leave { animation: enter var(--base) var(--ease); }
   .confirmed .icon-check { stroke-dasharray: 1; animation: draw 320ms 120ms var(--ease) backwards; }
@@ -308,11 +390,13 @@ form .note { margin: 0; }
   .column-area { position: relative; align-self: stretch; align-items: center; justify-content: flex-start; height: auto; padding-right: 52px; }
   .column-bar { width: calc(100% * var(--share)); height: 18px; }
   .column-bar::before { --flat: scaleX(0); border-radius: 0 4px 4px 0; transform-origin: left; }
-  .column-bar b, .column-bar b.inside { top: 50%; right: auto; bottom: auto; left: calc(100% + 8px); translate: 0 -50%; color: inherit; }
+  .column-bar b, .column-bar b.inside { top: -4px; right: auto; bottom: -4px; left: calc(100% + 8px); display: grid; align-items: center; color: inherit; }
   /* Past the line, or the line would run through the number. */
   .column.low .column-bar b { left: calc(100% * var(--line-at) / var(--share) + 8px); color: var(--line-dark); }
   /* The rows touch, so their pieces make one line from top to bottom. */
-  .column-area::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc((100% - 52px) * var(--line-at)); border-left: 2px solid var(--line); }
+  .own-line { top: 6px; right: auto; bottom: 6px; left: calc((100% - 52px) * var(--at)); border-top: 0; border-left: 2px solid var(--line); }
+  .by-amount .column-bar b, .by-amount .column.low .column-bar b, .by-value .column.low .column-bar b { left: calc(100% + 8px); }
+  .by-line .column-area::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc((100% - 52px) * var(--line-at)); border-left: 2px solid var(--line); }
 }
 
 @media (max-width: 900px) {
@@ -335,7 +419,7 @@ form .note { margin: 0; }
   .back, td a, td .link { display: inline-flex; align-items: center; }
 }
 
-/* Phones: the three screens move under the thumb, tables become blocks, everything tappable is 44px. */
+/* Phones: the screens move under the thumb, tables become blocks, everything tappable is 44px. */
 @media (max-width: 700px) {
   :root { --header: 57px; --tabs: calc(65px + env(safe-area-inset-bottom)); }
   html { scroll-padding-bottom: calc(var(--tabs) + 16px); }
@@ -348,10 +432,14 @@ form .note { margin: 0; }
   .wide { display: none; }
   .narrow { display: inline; }
   nav { position: fixed; right: 0; bottom: 0; left: 0; gap: 0; padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--rule); }
-  nav a { position: relative; flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 6px; font-size: 13px; }
+  nav a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 6px; font-size: 13px; }
   nav .badge { position: absolute; top: 4px; left: calc(50% + 11px); }
   .leave { right: 16px; bottom: calc(80px + env(safe-area-inset-bottom)); }
   .pad { padding: 18px 16px; }
+  .choice { max-width: 100%; }
+  .choice label { min-height: 44px; padding: 4px 11px; }
+  .board .big { font-size: 40px; }
+  .near a { padding-block: 11px; margin-block: -11px; }
 
   input:not([type='checkbox']), select, input.number { min-height: 44px; font-size: 16px; }
   .bar input[type='search'], input.number { width: 100%; }

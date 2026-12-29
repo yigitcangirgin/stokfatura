@@ -28,13 +28,15 @@ export function LoadStatus({ loads, bars = 3 }: { loads: Load<unknown>[]; bars?:
       </Problem>
     )
   }
-  return loads.some((load) => load.data === undefined) ? (
-    <div className="card pad skeleton" role="status">
-      <span className="hidden">Yükleniyor…</span>
-      {Array.from({ length: bars }, (_, i) => <i key={i} />)}
-    </div>
-  ) : null
+  return loads.some((load) => load.data === undefined) ? <Loading bars={bars} /> : null
 }
+
+export const Loading = ({ bars }: { bars: number }) => (
+  <div className="card pad skeleton" role="status">
+    <span className="hidden">Yükleniyor…</span>
+    {Array.from({ length: bars }, (_, i) => <i key={i} />)}
+  </div>
+)
 
 /** Confirms something important that just happened. */
 export const Done = ({ children }: { children: string }) => (
