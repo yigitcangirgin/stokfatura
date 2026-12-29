@@ -36,7 +36,7 @@ export function Table<T>({ columns, rows, id, rowClass }: {
           <tr key={id(row)} role="row" className={rowClass?.(row) ?? ''}>
             {columns.map((column) => (
               <td key={column.header} role="cell" data-label={column.quiet || column.heading ? undefined : column.header}
-                className={[column.right && 'right', column.heading && 'heading'].filter(Boolean).join(' ')}>
+                className={[column.right && 'right', column.heading && 'row-title'].filter(Boolean).join(' ')}>
                 {column.cell(row)}
               </td>
             ))}

@@ -123,7 +123,7 @@ function StockEffect({ order }: { order: PurchaseOrder }) {
             <h3>{line.name}</h3>
             <div className="tanks">
               <Tank label="Bugün" amount={row.quantity} critical={critical} />
-              <Tank label="Mal gelince" amount={row.quantity + line.quantity} critical={critical} />
+              <Tank label="Mal gelince" amount={row.quantity + line.quantity} from={row.quantity} critical={critical} />
             </div>
             <p className="mute">
               {critical > 0 ? `Turuncu çizgi: ${quantity(critical)} ${unitName[line.unit]}.` : 'Bu ürünün stok çizgisi yok.'}
@@ -135,14 +135,16 @@ function StockEffect({ order }: { order: PurchaseOrder }) {
   )
 }
 
-function Tank({ label, amount, critical }: { label: string; amount: number; critical: number }) {
+/** With `from`, the bar grows from that amount, which shows what the order adds. */
+function Tank({ label, amount, critical, from = amount }: { label: string; amount: number; critical: number; from?: number }) {
   const height = critical > 0 ? barHeight(amount, critical) : 0
+  const start = height > 0 ? barHeight(from, critical) / height : 1
   return (
     <div>
       <div className={amount < critical ? 'tank low' : 'tank'}>
         <b>{quantity(amount)}</b>
         <div className="tank-area">
-          <i style={{ height: `${height * 100}%` }} />
+          <i className={start < 1 ? 'grows' : ''} style={{ height: `${height * 100}%`, '--from': start }} />
           {critical > 0 && <div className="line" style={{ bottom: `${LINE * 100}%` }} />}
         </div>
       </div>

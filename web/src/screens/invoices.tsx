@@ -41,7 +41,7 @@ export function Invoices() {
               columns={[
                 { header: 'Numara', heading: true, cell: (invoice) => <Link to={`/fatura/${invoice.id}`}>{invoice.number}</Link> },
                 { header: 'Müşteri', cell: (invoice) => invoice.customerTitle },
-                { header: 'Tarih', cell: (invoice) => date(invoice.issuedAt) },
+                { header: 'Tarih', cell: (invoice) => <span className="nowrap">{date(invoice.issuedAt)}</span> },
                 { header: 'Durum', cell: (invoice) => <span className="chip">{statusName[invoice.status]}</span> },
                 { header: 'Toplam (TL)', right: true, cell: (invoice) => <b>{money(invoice.grandTotal)}</b> },
               ]} />

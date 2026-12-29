@@ -45,7 +45,7 @@ export function Login() {
         <span className="logo">Restockline</span>
         <h1>Stok çizginin altına inmeden haberin olsun.</h1>
         <div className="bars" aria-hidden="true">
-          {bars.map((height, i) => <i key={i} className={height < 62 ? 'low' : ''} style={{ height }} />)}
+          {bars.map((height, i) => <i key={i} className={height < 62 ? 'low' : ''} style={{ height, '--i': i }} />)}
         </div>
       </section>
       <main className="login-panel">

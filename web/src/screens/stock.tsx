@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { get } from '../api/client'
 import type { Paged, Product, StockMovement, StockRow } from '../api/types'
@@ -59,18 +59,26 @@ interface Picking {
   onPick: (productId: number) => void
 }
 
+/** The bars rise once after the app opens. On a screen people open all day, a repeat would only be a delay. */
+let chartHasRisen = false
+
 function Chart({ rows, selected, onPick }: Picking) {
+  const [rises] = useState(!chartHasRisen)
+  useEffect(() => {
+    chartHasRisen = true
+  }, [])
+
   return (
-    <section className="card levels" aria-label="Çizgisine en yakın ürünler">
+    <section className={rises ? 'card levels rises' : 'card levels'} aria-label="Çizgisine en yakın ürünler">
       <p className="key">Stok çizgisi: ürünün kritik seviyesi</p>
       <p className="mute">Çizginin üstünde ölçek sıkıştırılmıştır; gerçek miktar çubuğun üstünde yazar.</p>
       <div className="plot" style={{ '--columns': rows.length, '--line-at': LINE }}>
         <div className="line" />
-        {rows.map((row) => {
+        {rows.map((row, i) => {
           const height = barHeight(row.quantity, row.criticalStockLevel) * CHART_HEIGHT
           const labelInside = row.isCritical && height >= LABEL_HEIGHT
           return (
-            <button key={row.productId} className={row.isCritical ? 'column low' : 'column'}
+            <button key={row.productId} className={row.isCritical ? 'column low' : 'column'} style={{ '--i': i }}
               aria-pressed={row.productId === selected} onClick={() => onPick(row.productId)}
               aria-label={`${row.name}: stok ${quantity(row.quantity)}, çizgi ${quantity(row.criticalStockLevel)}${row.isCritical ? ', çizginin altında' : ''}`}>
               <span className="column-area">
@@ -160,7 +168,7 @@ function Detail({ row }: { row: StockRow }) {
         {movements.data && movements.data.items.length > 0 && (
           <div className="movements" tabIndex={0} role="region" aria-label="Son 20 hareket">
             <Table rows={movements.data.items} id={(movement) => movement.id} columns={[
-              { header: 'Tarih', cell: (movement) => date(movement.createdAt) },
+              { header: 'Tarih', cell: (movement) => <span className="nowrap">{date(movement.createdAt)}</span> },
               { header: 'Hareket', heading: true, cell: (movement) => movementName[movement.type] },
               { header: 'Kaynak', cell: source },
               { header: 'Miktar', right: true, cell: (movement) => <b>{movement.quantity > 0 && '+'}{quantity(movement.quantity)}</b> },

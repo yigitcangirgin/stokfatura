@@ -36,6 +36,9 @@ h1 { font-size: 30px; line-height: 1.15; font-stretch: 88%; letter-spacing: -0.0
 h2 { font-size: 17px; }
 h3 { font-size: 15px; }
 .icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon-line { stroke: var(--line); stroke-width: 2; }
+.icon-bars { stroke-width: 3.6; stroke-linecap: butt; }
+.nowrap { white-space: nowrap; }
 .narrow { display: none; }
 main:focus { outline: none; }
 .skip { position: absolute; top: 8px; left: 8px; z-index: 4; padding: 10px 16px; border-radius: 7px; background: var(--ink); color: #fff; }
@@ -69,7 +72,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 30px 32px 60px; }
 .ghost { background: none; }
 .ghost:hover:enabled { background: var(--page); }
 .back { display: inline-block; margin-bottom: 2px; }
-.back::before { content: '‹ '; }
+.back::before { content: '‹'; margin-right: 6px; }
 .link { padding: 0; border: 0; background: none; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 22px; }
 .note, .done, .info { margin-top: 16px; padding: 10px 14px; border-radius: 7px; background: var(--line-soft); }
@@ -188,6 +191,33 @@ form .note { margin: 0; }
 .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .roles button { background: var(--page); }
 
+/* Motion. Only transform and opacity move, except the short stroke of the check mark. Nothing waits for an
+   animation, and none of this exists for people who ask their system for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .primary, .ghost, .orders button, .roles button, nav a, .link, .results button, tbody td,
+  input, select { transition: background-color var(--fast), border-color var(--fast), color var(--fast), transform var(--fast) var(--ease); }
+  .primary:active:enabled, a.primary:active, .ghost:active:enabled, .orders button:active, .roles button:active { transform: scale(0.98); }
+
+  .screen { animation: enter var(--base) var(--ease); }
+  .confirmed, .note, .leave, .results { animation: enter var(--base) var(--ease); }
+  .confirmed .icon-check { stroke-dasharray: 1; animation: draw 320ms 120ms var(--ease) backwards; }
+  .entry tbody tr { animation: appear 260ms ease-out; }
+  .skeleton { animation: appear var(--base) 150ms backwards; }
+  .skeleton i { animation: pulse 1.4s ease-in-out infinite alternate; }
+
+  .rises .column-bar::before, .login .bars i { animation: rise var(--slow) calc(var(--i) * 28ms) var(--ease) backwards; }
+  .rises .column-bar b { animation: appear var(--base) calc(var(--i) * 28ms + 260ms) backwards; }
+  .rises .line, .login .bars::after { transform-origin: left; animation: stretch var(--slow) var(--ease); }
+  .tank .grows { animation: grow 620ms 220ms var(--ease) backwards; }
+}
+@keyframes enter { from { opacity: 0; transform: translateY(6px); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes pulse { to { opacity: 0.45; } }
+@keyframes rise { from { transform: scaleY(0); } }
+@keyframes grow { from { transform: scaleY(var(--from)); } }
+@keyframes stretch { from { transform: scaleX(0); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
 @media (max-width: 900px) {
   .login, .split, .invoice { grid-template-columns: 1fr; }
   .split > .card { height: auto; }
@@ -198,11 +228,17 @@ form .note { margin: 0; }
   header { padding: 12px 16px; }
 }
 
+/* Touch screens wider than a phone. */
+@media (pointer: coarse) {
+  nav a, header .link, .back, td a, td .link { min-height: 44px; }
+  .back, td a, td .link { display: inline-flex; align-items: center; }
+}
+
 /* Phones: the three screens move under the thumb, tables become blocks, everything tappable is 44px. */
 @media (max-width: 700px) {
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   header { flex-wrap: nowrap; justify-content: space-between; padding: 6px 16px; }
-  header .link { min-height: 44px; padding: 0 4px; }
+  header .link { min-width: 44px; min-height: 44px; text-align: center; }
   .who { margin-left: auto; }
   .wide { display: none; }
   .narrow { display: inline; }
@@ -214,19 +250,26 @@ form .note { margin: 0; }
 
   input:not([type='checkbox']), select, input.number { min-height: 44px; font-size: 16px; }
   .bar input[type='search'], input.number { width: 100%; }
+  input.number { text-align: left; }
   .check, .back, .primary, .ghost { min-height: 44px; }
   .back, td a, td .link { display: inline-flex; align-items: center; min-height: 44px; }
   td .link { min-width: 44px; }
+  td[data-label] a { margin-top: -10px; }
   .actions > .primary { flex: 1; text-align: center; }
 
   .movements { max-height: 420px; }
   table, tbody { display: block; }
   thead { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
-  tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 4px 14px; align-items: end; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px 14px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--rule); }
   tbody tr:last-child { border-bottom: 0; }
   td, td.right { padding: 0; border: 0; text-align: left; white-space: normal; }
   td:empty { display: none; }
-  td.heading { grid-column: 1 / -1; order: -1; font-weight: 600; }
+  td.row-title { grid-column: 1 / -1; order: -1; font-weight: 600; }
+  td.row-title small { font-weight: 400; }
+  td.row-title small.problem { font-weight: 600; }
+  /* What people type comes first, then what follows from it. */
+  .entry td:not(.row-title) { order: 1; }
+  .entry td:not(.row-title):has(input) { order: 0; }
   td[data-label]::before { content: attr(data-label); display: block; color: var(--mute); font-size: 13px; }
   tr.selected { margin: 0 -10px; padding-inline: 10px; border-radius: 8px; background: var(--page); }
 }
