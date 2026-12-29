@@ -7,6 +7,7 @@ import { date, money, quantity, unitName } from '../lib/format'
 import { barHeight, chartRows, LINE, matches } from '../lib/stock'
 import { useLoad } from '../lib/useLoad'
 import { usePendingOrders } from '../shell'
+import { Table } from '../table'
 
 const CHART_HEIGHT = 196
 const LABEL_HEIGHT = 21
@@ -45,7 +46,7 @@ export function Stock() {
           {rows.length === 0 && <p className="empty">Bu aramaya uyan ürün yok.</p>}
           {inChart.length > 0 && <Chart rows={inChart} selected={selected?.productId} onPick={setPicked} />}
           {selected && <Detail key={selected.productId} row={selected} />}
-          {rows.length > 0 && <Table rows={rows} selected={selected?.productId} onPick={setPicked} />}
+          {rows.length > 0 && <AllProducts rows={rows} selected={selected?.productId} onPick={setPicked} />}
         </>
       )}
     </>
@@ -86,28 +87,18 @@ function Chart({ rows, selected, onPick }: Picking) {
   )
 }
 
-function Table({ rows, selected, onPick }: Picking) {
+function AllProducts({ rows, selected, onPick }: Picking) {
   return (
     <section className="card pad">
       <h2>Bütün ürünler</h2>
-      <div className="scroll">
-        <table>
-          <thead>
-            <tr><th>Kod</th><th>Ürün</th><th className="right">Stokta</th><th className="right">Çizgi</th><th>Durum</th></tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.productId} className={row.productId === selected ? 'selected' : ''}>
-                <td>{row.sku}</td>
-                <td><button className="link" onClick={() => onPick(row.productId)}>{row.name}</button></td>
-                <td className="right"><b>{quantity(row.quantity)}</b></td>
-                <td className="right">{row.criticalStockLevel > 0 ? quantity(row.criticalStockLevel) : 'çizgi yok'}</td>
-                <td>{row.isCritical && <b className="low-text">Çizginin altında</b>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table rows={rows} id={(row) => row.productId} rowClass={(row) => (row.productId === selected ? 'selected' : '')}
+        columns={[
+          { header: 'Kod', cell: (row) => row.sku },
+          { header: 'Ürün', heading: true, cell: (row) => <button className="link" onClick={() => onPick(row.productId)}>{row.name}</button> },
+          { header: 'Stokta', right: true, cell: (row) => <b>{quantity(row.quantity)}</b> },
+          { header: 'Çizgi', right: true, cell: (row) => (row.criticalStockLevel > 0 ? quantity(row.criticalStockLevel) : 'çizgi yok') },
+          { header: 'Durum', cell: (row) => row.isCritical && <b className="low-text">Çizginin altında</b> },
+        ]} />
     </section>
   )
 }
@@ -125,6 +116,11 @@ function source(movement: StockMovement) {
   return movement.reason
 }
 
+function distance({ quantity: inStock, criticalStockLevel: line }: StockRow, unit: string) {
+  if (inStock === line) return 'Tam çizgide'
+  return `Çizginin ${quantity(Math.abs(inStock - line))} ${unit} ${inStock < line ? 'altında' : 'üstünde'}`
+}
+
 function Detail({ row }: { row: StockRow }) {
   const product = useLoad(() => get<Product>(`/api/products/${row.productId}`), 'product')
   const movements = useLoad(
@@ -137,6 +133,9 @@ function Detail({ row }: { row: StockRow }) {
     <div className="split">
       <section className="card pad">
         <h2>{row.name}</h2>
+        {row.criticalStockLevel > 0 && product.data && (
+          <p className={row.isCritical ? 'gap low-text' : 'gap'}>{distance(row, unit)}</p>
+        )}
         <dl>
           <dt>Kod</dt><dd>{row.sku}</dd>
           <dt>Stokta</dt><dd>{quantity(row.quantity)} {unit}</dd>
@@ -159,22 +158,13 @@ function Detail({ row }: { row: StockRow }) {
         <LoadStatus loads={[movements]} />
         {movements.data?.items.length === 0 && <p className="empty">Bu üründe henüz hareket yok.</p>}
         {movements.data && movements.data.items.length > 0 && (
-          <div className="scroll movements" tabIndex={0} aria-label="Son 20 hareket">
-            <table>
-              <thead>
-                <tr><th>Tarih</th><th>Hareket</th><th>Kaynak</th><th className="right">Miktar</th></tr>
-              </thead>
-              <tbody>
-                {movements.data.items.map((movement) => (
-                  <tr key={movement.id}>
-                    <td>{date(movement.createdAt)}</td>
-                    <td>{movementName[movement.type]}</td>
-                    <td>{source(movement)}</td>
-                    <td className="right"><b>{movement.quantity > 0 && '+'}{quantity(movement.quantity)}</b></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="movements" tabIndex={0} role="region" aria-label="Son 20 hareket">
+            <Table rows={movements.data.items} id={(movement) => movement.id} columns={[
+              { header: 'Tarih', cell: (movement) => date(movement.createdAt) },
+              { header: 'Hareket', heading: true, cell: (movement) => movementName[movement.type] },
+              { header: 'Kaynak', cell: source },
+              { header: 'Miktar', right: true, cell: (movement) => <b>{movement.quantity > 0 && '+'}{quantity(movement.quantity)}</b> },
+            ]} />
           </div>
         )}
       </section>

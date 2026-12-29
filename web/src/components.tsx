@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ApiError, download } from './api/client'
+import { CheckIcon } from './icons'
 import { describe } from './lib/messages'
 import type { Load } from './lib/useLoad'
 
@@ -19,8 +20,18 @@ export function LoadStatus({ loads }: { loads: Load<unknown>[] }) {
       </div>
     )
   }
-  return loads.some((load) => load.data === undefined) ? <p role="status">Yükleniyor…</p> : null
+  return loads.some((load) => load.data === undefined) ? (
+    <div className="card pad skeleton" role="status">
+      <span className="hidden">Yükleniyor…</span>
+      <i /><i /><i />
+    </div>
+  ) : null
 }
+
+/** Confirms something important that just happened. */
+export const Done = ({ children }: { children: string }) => (
+  <p className="done confirmed" role="status"><CheckIcon />{children}</p>
+)
 
 export function PdfButton({ id, number }: { id: number; number: string }) {
   const [state, setState] = useState<{ busy: boolean; error?: unknown }>({ busy: false })

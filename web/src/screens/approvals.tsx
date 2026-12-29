@@ -3,12 +3,13 @@ import { useSearchParams } from 'react-router'
 import { ApiError, get, post } from '../api/client'
 import { hasRole, useSession } from '../api/session'
 import type { PurchaseOrder, StockRow } from '../api/types'
-import { LoadStatus } from '../components'
+import { Done, LoadStatus } from '../components'
 import { date, money, quantity, unitName } from '../lib/format'
 import { describe } from '../lib/messages'
 import { barHeight, LINE } from '../lib/stock'
 import { useLoad } from '../lib/useLoad'
 import { usePendingOrders } from '../shell'
+import { Table } from '../table'
 
 const OWN_ORDER = 'Bu talebi sen açtın. Kendi talebini onaylayamazsın.'
 
@@ -27,9 +28,7 @@ export function Approvals() {
           : pending.length > 0 ? `${pending.length} sipariş karar bekliyor`
           : 'Onay bekleyen sipariş yok'}
       </h1>
-      <div aria-live="polite">
-        {message && <p className={message.bad ? 'note' : 'done'}>{message.text}</p>}
-      </div>
+      {message && (message.bad ? <p className="note" role="alert">{message.text}</p> : <Done>{message.text}</Done>)}
       <LoadStatus loads={[orders]} />
       {orders.data && pending.length === 0 && (
         <p className="empty">Onay sınırını aşan yeni bir talep açılınca burada görünür.</p>
@@ -87,23 +86,12 @@ function Order({ order, onSettled }: { order: PurchaseOrder; onSettled: (text: s
           <dt>Tedarikçi</dt><dd>{order.supplierTitle}</dd>
           <dt>Talep eden</dt><dd>{order.createdByName}</dd>
         </dl>
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr><th>Ürün</th><th className="right">Miktar</th><th className="right">Birim fiyat</th><th className="right">Tutar</th></tr>
-            </thead>
-            <tbody>
-              {order.lines.map((line) => (
-                <tr key={line.productId}>
-                  <td>{line.name}</td>
-                  <td className="right">{quantity(line.quantity)} {unitName[line.unit]}</td>
-                  <td className="right">{money(line.unitCost)}</td>
-                  <td className="right"><b>{money(line.quantity * line.unitCost)}</b></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table rows={order.lines} id={(line) => line.productId} columns={[
+          { header: 'Ürün', heading: true, cell: (line) => line.name },
+          { header: 'Miktar', right: true, cell: (line) => `${quantity(line.quantity)} ${unitName[line.unit]}` },
+          { header: 'Birim fiyat', right: true, cell: (line) => money(line.unitCost) },
+          { header: 'Tutar', right: true, cell: (line) => <b>{money(line.quantity * line.unitCost)}</b> },
+        ]} />
         <div className="actions">
           {!hasRole(user, 'Approver') ? <p className="info">Kararı yalnızca onaylayan verebilir.</p>
             : order.createdByUserId === user.userId ? <p className="info">{OWN_ORDER}</p>

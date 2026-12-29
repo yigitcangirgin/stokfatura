@@ -6,6 +6,7 @@ import type { Invoice, Paged } from '../api/types'
 import { LoadStatus } from '../components'
 import { date, money } from '../lib/format'
 import { useLoad } from '../lib/useLoad'
+import { Table } from '../table'
 
 const PAGE_SIZE = 20
 
@@ -35,24 +36,15 @@ export function Invoices() {
           {invoices.data.items.length === 0 ? (
             <p className="empty">{search ? 'Bu numarayla fatura bulunamadı.' : 'Henüz fatura kesilmemiş.'}</p>
           ) : (
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr><th>Numara</th><th>Müşteri</th><th>Tarih</th><th>Durum</th><th className="right">Toplam (TL)</th></tr>
-                </thead>
-                <tbody>
-                  {invoices.data.items.map((invoice) => (
-                    <tr key={invoice.id} className={invoice.status === 'Cancelled' ? 'cancelled' : ''}>
-                      <td><Link to={`/fatura/${invoice.id}`}>{invoice.number}</Link></td>
-                      <td>{invoice.customerTitle}</td>
-                      <td>{date(invoice.issuedAt)}</td>
-                      <td>{statusName[invoice.status]}</td>
-                      <td className="right"><b>{money(invoice.grandTotal)}</b></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table rows={invoices.data.items} id={(invoice) => invoice.id}
+              rowClass={(invoice) => (invoice.status === 'Cancelled' ? 'cancelled' : '')}
+              columns={[
+                { header: 'Numara', heading: true, cell: (invoice) => <Link to={`/fatura/${invoice.id}`}>{invoice.number}</Link> },
+                { header: 'Müşteri', cell: (invoice) => invoice.customerTitle },
+                { header: 'Tarih', cell: (invoice) => date(invoice.issuedAt) },
+                { header: 'Durum', cell: (invoice) => <span className="chip">{statusName[invoice.status]}</span> },
+                { header: 'Toplam (TL)', right: true, cell: (invoice) => <b>{money(invoice.grandTotal)}</b> },
+              ]} />
           )}
           {pages > 1 && (
             <div className="pager">

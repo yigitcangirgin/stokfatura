@@ -1,9 +1,10 @@
 import { Link, useLocation, useParams } from 'react-router'
 import { get } from '../api/client'
 import type { Invoice } from '../api/types'
-import { LoadStatus, PdfButton } from '../components'
+import { Done, LoadStatus, PdfButton } from '../components'
 import { date, money, quantity, unitName } from '../lib/format'
 import { useLoad } from '../lib/useLoad'
+import { Table } from '../table'
 import { statusName } from './invoices'
 
 export function InvoiceDetail() {
@@ -15,37 +16,23 @@ export function InvoiceDetail() {
   return (
     <>
       <title>Fatura | Restockline</title>
-      <p><Link to="/fatura">Faturalar</Link></p>
+      <p><Link className="back" to="/fatura">Faturalar</Link></p>
       <h1>{invoice?.number ?? 'Fatura'}</h1>
       <LoadStatus loads={[load]} />
-      {justIssued && invoice && <p className="done" role="status">Fatura kesildi, stok düşüldü.</p>}
+      {justIssued && invoice && <Done>Fatura kesildi, stok düşüldü.</Done>}
       {invoice && (
         <div className="invoice">
           <section className="card pad">
             <h2>{invoice.customerTitle}</h2>
-            <p className="mute">{date(invoice.issuedAt)}, {statusName[invoice.status]}</p>
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Ürün</th><th className="right">Miktar</th><th className="right">Fiyat</th>
-                    <th className="right">İndirim</th><th className="right">KDV</th><th className="right">Net</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoice.lines.map((line, i) => (
-                    <tr key={i}>
-                      <td>{line.description}</td>
-                      <td className="right">{quantity(line.quantity)} {unitName[line.unit]}</td>
-                      <td className="right">{money(line.unitPrice)}</td>
-                      <td className="right">%{quantity(line.discountPercent)}</td>
-                      <td className="right">%{line.vatRate}</td>
-                      <td className="right"><b>{money(line.netAmount)}</b></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <p className="mute">{date(invoice.issuedAt)} <span className="chip">{statusName[invoice.status]}</span></p>
+            <Table rows={invoice.lines.map((line, i) => ({ ...line, i }))} id={(line) => line.i} columns={[
+              { header: 'Ürün', heading: true, cell: (line) => line.description },
+              { header: 'Miktar', right: true, cell: (line) => `${quantity(line.quantity)} ${unitName[line.unit]}` },
+              { header: 'Fiyat', right: true, cell: (line) => money(line.unitPrice) },
+              { header: 'İndirim', right: true, cell: (line) => `%${quantity(line.discountPercent)}` },
+              { header: 'KDV', right: true, cell: (line) => `%${line.vatRate}` },
+              { header: 'Net', right: true, cell: (line) => <b>{money(line.netAmount)}</b> },
+            ]} />
           </section>
           <aside className="card pad">
             <Summary net={invoice.netTotal} grand={invoice.grandTotal}

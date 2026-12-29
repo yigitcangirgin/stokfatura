@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { get, getAll } from '../api/client'
 import { hasRole, useSession } from '../api/session'
@@ -10,6 +10,7 @@ import { describe } from '../lib/messages'
 import { matches } from '../lib/stock'
 import { useIssueInvoice } from '../lib/useIssueInvoice'
 import { useLoad } from '../lib/useLoad'
+import { Table } from '../table'
 import { Summary } from './invoice-detail'
 
 interface Line {
@@ -39,6 +40,7 @@ function Form() {
   const [customerId, setCustomerId] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [search, setSearch] = useState('')
+  const searchField = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
 
   const { phase, issue, retry, blocker } = useIssueInvoice(
@@ -60,20 +62,30 @@ function Form() {
       : discount === null || discount > 100 ? 'İndirimi 0 ile 100 arasında yaz. Ondalık için virgül kullan.'
       : amount > inStock ? `Stok yetmiyor: ${quantity(inStock)} ${unitName[line.product.unit]} var.`
       : null
-    return { line, amount, discount, inStock, problem }
+    const { salesPrice, vatRate } = line.product
+    const amounts = amount === null || discount === null || discount > 100
+      ? null : lineAmounts(amount, salesPrice, discount, vatRate)
+    return { line, amount, discount, inStock, problem, amounts }
   })
-  const sum = totals(rows.flatMap(({ line, amount, discount }) =>
-    amount === null || discount === null || discount > 100 ? [] : [{
-      vatRate: line.product.vatRate,
-      amounts: lineAmounts(amount, line.product.salesPrice, discount, line.product.vatRate),
-    }]))
-  const ready = customerId !== '' && rows.length > 0 && rows.every((row) => row.problem === null)
+  const sum = totals(rows.flatMap(({ line, amounts }) => (amounts ? [{ vatRate: line.product.vatRate, amounts }] : [])))
+  const missing =
+    customerId === '' ? 'Önce müşteri seç.'
+    : rows.length === 0 ? 'Faturaya en az bir ürün ekle.'
+    : rows.some((row) => row.problem !== null) ? 'Uyarı olan satırı düzelt.'
+    : null
 
   const change = (productId: number, part: Partial<Line>) =>
     setLines((old) => old.map((line) => (line.product.id === productId ? { ...line, ...part } : line)))
 
+  const remove = (line: Line) => {
+    setLines(lines.filter((other) => other !== line))
+    searchField.current?.focus()
+  }
+
   const add = (product: Product) => {
     setSearch('')
+    // The pressed result disappears; keep the focus where the next product is typed.
+    searchField.current?.focus()
     const existing = lines.find((line) => line.product.id === product.id)
     if (!existing) {
       setLines([...lines, { product, quantity: '1', discount: '0' }])
@@ -102,11 +114,11 @@ function Form() {
   return (
     <>
       <title>Yeni fatura | Restockline</title>
-      <p><Link to="/fatura">Faturalar</Link></p>
+      <p><Link className="back" to="/fatura">Faturalar</Link></p>
       <h1>Yeni fatura</h1>
       <LoadStatus loads={[customers, products, stock]} />
       {customers.data && products.data && stock.data && (
-        <div className="invoice">
+        <div className="invoice entry">
           <section className="card pad">
             <fieldset disabled={locked}>
               <label className="field">
@@ -120,8 +132,9 @@ function Form() {
               </label>
               <label className="field">
                 Ürün ekle
-                <input type="search" placeholder="Ürün ya da kod ara" value={search}
-                  onChange={(e) => setSearch(e.target.value)} />
+                <input ref={searchField} type="search" placeholder="Ürün ya da kod ara" value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) add(found[0]) }} />
               </label>
               {search.trim() && (
                 <ul className="results">
@@ -136,52 +149,45 @@ function Form() {
                 </ul>
               )}
               {rows.length === 0 ? <p className="empty">Faturaya eklemek için ürün ara.</p> : (
-                <div className="scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Ürün</th><th>Miktar</th><th className="right">Fiyat</th><th>İndirim %</th>
-                        <th className="right">KDV</th><th className="right">Net</th><th><span className="hidden">Sil</span></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map(({ line, amount, discount, inStock, problem }) => {
-                        const { product } = line
-                        return (
-                          <tr key={product.id}>
-                            <td>
-                              {product.name}
-                              <small className={problem ? 'problem' : ''} id={`hint-${product.id}`}>
-                                {problem ?? `Kesince stokta ${quantity(inStock - amount!)} kalır`}
-                              </small>
-                            </td>
-                            <td>
-                              <input className="number" inputMode="decimal" value={line.quantity}
-                                aria-label={`${product.name} miktarı`} aria-describedby={`hint-${product.id}`}
-                                aria-invalid={problem !== null}
-                                onChange={(e) => change(product.id, { quantity: e.target.value })} />
-                            </td>
-                            <td className="right">{money(product.salesPrice)}</td>
-                            <td>
-                              <input className="number" inputMode="decimal" value={line.discount}
-                                aria-label={`${product.name} indirimi`} aria-describedby={`hint-${product.id}`}
-                                onChange={(e) => change(product.id, { discount: e.target.value })} />
-                            </td>
-                            <td className="right">%{product.vatRate}</td>
-                            <td className="right">
-                              <b>{amount === null || discount === null || discount > 100 ? '–'
-                                : money(lineAmounts(amount, product.salesPrice, discount, product.vatRate).net / 100)}</b>
-                            </td>
-                            <td className="right">
-                              <button className="link" aria-label={`${product.name} satırını sil`}
-                                onClick={() => setLines(lines.filter((l) => l !== line))}>Sil</button>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <Table rows={rows} id={({ line }) => line.product.id} columns={[
+                  {
+                    header: 'Ürün', heading: true,
+                    cell: ({ line: { product }, amount, inStock, problem }) => (
+                      <>
+                        {product.name}
+                        <small className={problem ? 'problem' : ''} id={`hint-${product.id}`}>
+                          {problem ?? `Kesince stokta ${quantity(inStock - amount!)} kalır`}
+                        </small>
+                      </>
+                    ),
+                  },
+                  {
+                    header: 'Miktar',
+                    cell: ({ line: { product, quantity: text }, problem }) => (
+                      <input className="number" inputMode="decimal" value={text}
+                        aria-label={`${product.name} miktarı`} aria-describedby={`hint-${product.id}`}
+                        aria-invalid={problem !== null}
+                        onChange={(e) => change(product.id, { quantity: e.target.value })} />
+                    ),
+                  },
+                  { header: 'Fiyat', right: true, cell: ({ line }) => money(line.product.salesPrice) },
+                  {
+                    header: 'İndirim %',
+                    cell: ({ line: { product, discount: text } }) => (
+                      <input className="number" inputMode="decimal" value={text}
+                        aria-label={`${product.name} indirimi`} aria-describedby={`hint-${product.id}`}
+                        onChange={(e) => change(product.id, { discount: e.target.value })} />
+                    ),
+                  },
+                  { header: 'KDV', right: true, cell: ({ line }) => `%${line.product.vatRate}` },
+                  { header: 'Net', right: true, cell: ({ amounts }) => <b>{amounts ? money(amounts.net / 100) : '–'}</b> },
+                  {
+                    header: 'Sil', right: true, quiet: true,
+                    cell: ({ line }) => (
+                      <button className="link" aria-label={`${line.product.name} satırını sil`} onClick={() => remove(line)}>Sil</button>
+                    ),
+                  },
+                ]} />
               )}
             </fieldset>
           </section>
@@ -198,11 +204,11 @@ function Form() {
                   <button className="primary" onClick={retry}>Tekrar dene</button>
                 </>
               ) : (
-                <button className="primary" disabled={!ready || locked} onClick={submit}>
+                <button className="primary" disabled={missing !== null || locked} aria-describedby="issue-hint" onClick={submit}>
                   {phase === 'sending' ? 'Kesiliyor…' : 'Faturayı kes'}
                 </button>
               )}
-              <p className="mute">Numara kesince verilir, arada boşluk kalmaz.</p>
+              <p className="mute" id="issue-hint">{missing ?? 'Numara kesince verilir, arada boşluk kalmaz.'}</p>
             </div>
           </aside>
         </div>

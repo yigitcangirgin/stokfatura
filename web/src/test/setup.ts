@@ -3,6 +3,9 @@ import { cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { signOut } from '../api/session'
 
+// jsdom does not scroll.
+window.scrollTo = () => {}
+
 afterEach(() => {
   cleanup()
   signOut()
