@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Xml.Linq;
+using StokFatura.Api.Common;
+using StokFatura.Api.Features.Invoicing;
 using StokFatura.Api.Features.Users;
 
 namespace StokFatura.IntegrationTests;
@@ -76,5 +78,27 @@ public class InvoiceDocumentsTests(ApiFactory factory) : IClassFixture<ApiFactor
         var admin = await factory.AdminClientAsync();
         var res = await admin.GetAsync($"/api/invoices/999999/{kind}");
         Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_issued_invoice_keeps_the_customer_details_of_its_day()
+    {
+        var admin = await factory.AdminClientAsync();
+        var customer = await TestData.CreateCustomerAsync(admin, "Eski Unvan Ltd. Şti.");
+        var product = await TestData.CreateProductAsync(admin);
+        await TestData.AdjustStockAsync(admin, product.Id, 5m);
+        var invoice = await InvoicesTests.IssueAsync(admin, customer.Id, product.Id, 1m);
+        var before = await admin.GetStringAsync($"/api/invoices/{invoice.Id}/ubl");
+
+        (await admin.PutAsJsonAsync($"/api/customers/{customer.Id}",
+            new { title = "Yeni Unvan A.Ş.", taxNumber = "28461937550", address = "Yeni Adres" })).EnsureSuccessStatusCode();
+
+        Assert.Contains("Eski Unvan Ltd. Şti.", before);
+        Assert.Equal(before, await admin.GetStringAsync($"/api/invoices/{invoice.Id}/ubl"));
+        var read = await admin.GetFromJsonAsync<InvoiceDto>($"/api/invoices/{invoice.Id}", ApiFactory.Json);
+        Assert.Equal("Eski Unvan Ltd. Şti.", read!.CustomerTitle);
+        var list = await admin.GetFromJsonAsync<PagedResult<InvoiceDto>>($"/api/invoices?customerId={customer.Id}", ApiFactory.Json);
+        Assert.Equal("Eski Unvan Ltd. Şti.", Assert.Single(list!.Items).CustomerTitle);
+        (await admin.GetAsync($"/api/invoices/{invoice.Id}/pdf")).EnsureSuccessStatusCode();
     }
 }

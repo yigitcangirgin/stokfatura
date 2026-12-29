@@ -32,14 +32,12 @@ public class InvoicesController(AppDbContext db, InvoiceService invoices, IOptio
             list = list.Where(i => i.Number.Contains(query.Search.Trim()));
         }
         var page = await query.ToPageAsync(list.OrderByDescending(i => i.Id), i => i);
-        var customerIds = page.Items.Select(i => i.CustomerId).Distinct().ToList();
-        var titles = await db.Customers.Where(c => customerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Title);
         return new PagedResult<InvoiceDto>(
-            page.Items.Select(i => InvoiceDto.From(i, titles[i.CustomerId])).ToList(), page.Page, page.PageSize, page.TotalCount);
+            page.Items.Select(InvoiceDto.From).ToList(), page.Page, page.PageSize, page.TotalCount);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<InvoiceDto> Get(int id) => await DtoAsync(await invoices.FindAsync(id));
+    public async Task<InvoiceDto> Get(int id) => InvoiceDto.From(await invoices.FindAsync(id));
 
     [HttpPost]
     [Authorize(Roles = Sellers)]
@@ -50,19 +48,19 @@ public class InvoicesController(AppDbContext db, InvoiceService invoices, IOptio
         if (string.IsNullOrWhiteSpace(idempotencyKey))
         {
             var invoice = await invoices.CreateAsync(request, User.GetUserId());
-            return Created($"/api/invoices/{invoice.Id}", await DtoAsync(invoice));
+            return Created($"/api/invoices/{invoice.Id}", InvoiceDto.From(invoice));
         }
 
         var (result, replayed) = await invoices.CreateAsync(request, User.GetUserId(), idempotencyKey.Trim());
-        var dto = await DtoAsync(result);
+        var dto = InvoiceDto.From(result);
         return replayed ? Ok(dto) : Created($"/api/invoices/{result.Id}", dto);
     }
 
     [HttpGet("{id:int}/ubl")]
     public async Task<IActionResult> Ubl(int id)
     {
-        var (invoice, customer) = await LoadForDocumentAsync(id);
-        var xml = UblWriter.Write(invoice, customer, company.Value);
+        var invoice = await invoices.FindAsync(id);
+        var xml = UblWriter.Write(invoice, company.Value);
         return File(System.Text.Encoding.UTF8.GetBytes(xml.Declaration + Environment.NewLine + xml), "application/xml",
             $"{invoice.Number}.xml");
     }
@@ -70,21 +68,11 @@ public class InvoicesController(AppDbContext db, InvoiceService invoices, IOptio
     [HttpGet("{id:int}/pdf")]
     public async Task<IActionResult> Pdf(int id)
     {
-        var (invoice, customer) = await LoadForDocumentAsync(id);
-        return File(InvoicePdf.Render(invoice, customer, company.Value), "application/pdf", $"{invoice.Number}.pdf");
-    }
-
-    private async Task<(Invoice, Parties.Customer)> LoadForDocumentAsync(int id)
-    {
         var invoice = await invoices.FindAsync(id);
-        var customer = await db.Customers.AsNoTracking().SingleAsync(c => c.Id == invoice.CustomerId);
-        return (invoice, customer);
+        return File(InvoicePdf.Render(invoice, company.Value), "application/pdf", $"{invoice.Number}.pdf");
     }
 
     [HttpPost("{id:int}/cancel")]
     [Authorize(Roles = Sellers)]
-    public async Task<InvoiceDto> Cancel(int id) => await DtoAsync(await invoices.CancelAsync(id, User.GetUserId()));
-
-    private async Task<InvoiceDto> DtoAsync(Invoice invoice) => InvoiceDto.From(
-        invoice, await db.Customers.Where(c => c.Id == invoice.CustomerId).Select(c => c.Title).SingleAsync());
+    public async Task<InvoiceDto> Cancel(int id) => InvoiceDto.From(await invoices.CancelAsync(id, User.GetUserId()));
 }

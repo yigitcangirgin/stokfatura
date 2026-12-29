@@ -2,7 +2,6 @@ using System.Globalization;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
-using StokFatura.Api.Features.Parties;
 using StokFatura.Domain.Invoicing;
 
 namespace StokFatura.Api.Features.Invoicing;
@@ -11,7 +10,7 @@ public static class InvoicePdf
 {
     private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
 
-    public static byte[] Render(Invoice invoice, Customer customer, CompanyOptions company)
+    public static byte[] Render(Invoice invoice, CompanyOptions company)
     {
         var totals = VatCalculator.Totals(invoice.Lines.Select(l => (l.VatRate, new LineAmounts(l.NetAmount, l.VatAmount))));
         return Document.Create(doc => doc.Page(page =>
@@ -46,9 +45,9 @@ public static class InvoicePdf
                 col.Item().Border(1).BorderColor(Colors.Grey.Lighten1).Padding(8).Column(c =>
                 {
                     c.Item().Text("Sayın").SemiBold();
-                    c.Item().Text(customer.Title);
-                    c.Item().Text(customer.Address);
-                    c.Item().Text($"{(customer.TaxNumber.Length == 11 ? "TCKN" : "VKN")}: {customer.TaxNumber}");
+                    c.Item().Text(invoice.CustomerTitle);
+                    c.Item().Text(invoice.CustomerAddress);
+                    c.Item().Text($"{(invoice.CustomerTaxNumber.Length == 11 ? "TCKN" : "VKN")}: {invoice.CustomerTaxNumber}");
                 });
 
                 col.Item().Table(table =>

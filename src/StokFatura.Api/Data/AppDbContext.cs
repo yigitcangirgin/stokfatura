@@ -194,6 +194,9 @@ public class AppDbContext(
             e.Property(x => x.NetTotal).HasPrecision(18, 2);
             e.Property(x => x.VatTotal).HasPrecision(18, 2);
             e.Property(x => x.GrandTotal).HasPrecision(18, 2);
+            e.Property(x => x.CustomerTitle).HasMaxLength(200);
+            e.Property(x => x.CustomerTaxNumber).HasMaxLength(11);
+            e.Property(x => x.CustomerAddress).HasMaxLength(500);
             e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.InvoiceId);

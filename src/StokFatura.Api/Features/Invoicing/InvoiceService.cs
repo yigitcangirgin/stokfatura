@@ -90,6 +90,9 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
         {
             Number = $"MRP{issuedAt.Year}{sequence:D9}",
             CustomerId = customer.Id,
+            CustomerTitle = customer.Title,
+            CustomerTaxNumber = customer.TaxNumber,
+            CustomerAddress = customer.Address,
             IssuedAt = issuedAt,
             Status = InvoiceStatus.Issued,
             CreatedByUserId = userId,
