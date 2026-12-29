@@ -67,7 +67,9 @@ public class InvoicesController(
         return replayed ? Ok(dto) : Created($"/api/invoices/{result.Id}", dto);
     }
 
+    // Both documents carry the customer's tax or identity number, which only these roles may read.
     [HttpGet("{id:int}/ubl")]
+    [Authorize(Roles = Sellers)]
     public async Task<IActionResult> Ubl(int id)
     {
         var invoice = await invoices.FindAsync(id);
@@ -77,6 +79,7 @@ public class InvoicesController(
     }
 
     [HttpGet("{id:int}/pdf")]
+    [Authorize(Roles = Sellers)]
     public async Task<IActionResult> Pdf(int id)
     {
         var invoice = await invoices.FindAsync(id);

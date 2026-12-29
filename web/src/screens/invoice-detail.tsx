@@ -33,7 +33,7 @@ function Document({ id }: { id: string }) {
       <p><Link className="back" to="/fatura">{t('Faturalar', 'Invoices')}</Link></p>
       <div className="heading">
         <h1>{invoice?.number ?? t('Fatura', 'Invoice')}</h1>
-        {invoice && <InvoiceFiles id={invoice.id} number={invoice.number} />}
+        {invoice && hasRole(user, 'Sales') && <InvoiceFiles id={invoice.id} number={invoice.number} />}
       </div>
       <LoadStatus loads={[load]} bars={10} />
       {message && invoice && (message.bad ? <Problem>{t(...message.text)}</Problem> : <Done>{t(...message.text)}</Done>)}

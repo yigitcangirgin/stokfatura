@@ -62,6 +62,7 @@ Do not deploy that file as it is. SQL Server's image is built for x64; ARM machi
   numbering (`MRP2026000000001`), safe retries with an `Idempotency-Key` header, and whole-invoice
   cancellation that puts the stock back.
 - **Documents.** UBL-TR style XML (`/api/invoices/{id}/ubl`) and a PDF (`/api/invoices/{id}/pdf`).
+  Both show the customer's tax number, so only `Admin` and `Sales` can download them.
   These are samples: nothing is sent to GİB (the Turkish Revenue Administration).
 - **Audit log.** Old and new values for every change to products, parties, purchase orders, invoices
   and users. Password hashes are never written.

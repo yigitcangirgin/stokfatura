@@ -164,12 +164,20 @@ test('the PDF and the XML are fetched with the token', async () => {
   })
   URL.createObjectURL = () => 'blob:pdf'
   URL.revokeObjectURL = () => {}
-  const { user } = open('/fatura/26', 'Warehouse')
+  const { user } = open('/fatura/26', 'Sales')
   await user.click(await screen.findByRole('button', { name: 'PDF indir' }))
   await waitFor(() => expect(calls.at(-1)!.path).toBe('/api/invoices/26/pdf'))
   expect(calls.at(-1)!.headers.get('Authorization')).toBe('Bearer token')
   await user.click(await screen.findByRole('button', { name: 'XML indir' }))
   await waitFor(() => expect(calls.at(-1)!.path).toBe('/api/invoices/26/ubl'))
+})
+
+test('the files with the tax number are only offered to those who may download them', async () => {
+  fakeApi({ 'GET /api/invoices/26': invoice })
+  open('/fatura/26', 'Warehouse')
+  expect(await screen.findByRole('heading', { name: 'MRP2026000000026' })).toBeInTheDocument()
+  expect(await screen.findByText('Genel toplam')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /indir/ })).toBeNull()
 })
 
 test('a missing invoice says so', async () => {
@@ -234,7 +242,7 @@ test('cancelling an invoice asks first, then shows that the stock is back', asyn
 test('only sales can cancel an invoice', async () => {
   fakeApi({ 'GET /api/invoices/26': invoice })
   open('/fatura/26', 'Approver')
-  await screen.findByRole('button', { name: 'PDF indir' })
+  await screen.findByText('Genel toplam')
   expect(screen.queryByRole('button', { name: 'Faturayı iptal et' })).toBeNull()
 })
 

@@ -53,6 +53,27 @@ public class InvoiceDocumentsTests(ApiFactory factory) : IClassFixture<ApiFactor
         Assert.Equal(2, root.Element(Cac + "TaxTotal")!.Elements(Cac + "TaxSubtotal").Count());
     }
 
+    [Theory]
+    [InlineData("ubl")]
+    [InlineData("pdf")]
+    public async Task Only_sales_and_administrators_can_download_documents_with_the_tax_number(string document)
+    {
+        var admin = await factory.AdminClientAsync();
+        var customer = await TestData.CreateCustomerAsync(admin, "Gizli Firma");
+        var product = await TestData.CreateProductAsync(admin);
+        await TestData.AdjustStockAsync(admin, product.Id, 5m);
+        var invoice = await InvoicesTests.IssueAsync(admin, customer.Id, product.Id, 1m);
+
+        foreach (var role in Enum.GetValues<Role>())
+        {
+            var client = await factory.ClientAsAsync(role);
+            var expected = role is Role.Admin or Role.Sales ? HttpStatusCode.OK : HttpStatusCode.Forbidden;
+
+            Assert.Equal(expected, (await client.GetAsync($"/api/invoices/{invoice.Id}/{document}")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/invoices/{invoice.Id}")).StatusCode);
+        }
+    }
+
     [Fact]
     public async Task Pdf_returns_pdf_bytes()
     {
