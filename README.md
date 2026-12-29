@@ -40,6 +40,7 @@ A short tour:
 1. As **Onaylayan** (approver), open the waiting toner order and approve it.
 2. As **Satışçı** (sales), issue an invoice and download its PDF.
 3. As **Depocu** (warehouse), see the sale in the product's movements.
+4. As **Yönetici** (administrator), open your name in the header to add a user or change a role.
 
 The password and signing key in `compose.yaml` are public and the port is only open on your own machine.
 Do not deploy that file as it is. SQL Server's image is built for x64; ARM machines have not been tested.
@@ -47,7 +48,8 @@ Do not deploy that file as it is. SQL Server's image is built for x64; ARM machi
 ## Features
 
 - **Users and roles.** JWT login with five roles: `Admin`, `Purchasing`, `Approver`, `Warehouse`, `Sales`.
-  A deactivated user's token stops working on the next request.
+  A token stops working on the next request once its user is deactivated, gets other roles or a new
+  password.
 - **Master data.** Products (VAT rate 1/10/20 %, critical stock level), suppliers and customers with
   VKN/TCKN check-digit validation.
 - **Purchasing.** Draft → submit → approval → order → goods receipt (partial or full) → close.
@@ -66,7 +68,9 @@ Do not deploy that file as it is. SQL Server's image is built for x64; ARM machi
   requests and orders, approval, goods receipt, and invoices with their cancellation. Each role sees
   only the actions it may take, and the API checks them again. Charts can be grouped, switched to another view or read as a table, and work
   with the keyboard. A light and a dark theme, following the device until one is chosen. Turkish and English, with the
-  numbers, dates and decimal mark of each; invoice documents stay Turkish. Administration is API only for now.
+  numbers, dates and decimal mark of each; invoice documents stay Turkish. Administrators manage users, roles
+  and passwords, purchasers manage products, and everyone can change their own password. Suppliers and
+  customers, manual stock corrections and the audit log are API only for now.
 - **Reports.** Stock with critical items, sales by VAT rate, day, product and customer
   for a date range, purchases by supplier.
 
@@ -184,6 +188,7 @@ Demo users (password `Demo-Passw0rd!`):
 | `onay@ornek-toptan.example` | Approver |
 | `depo@ornek-toptan.example` | Warehouse |
 | `satis@ornek-toptan.example` | Sales |
+| `yonetici@ornek-toptan.example` | Admin |
 
 The development settings use LocalDB. Change `ConnectionStrings:Default` to use another server.
 
