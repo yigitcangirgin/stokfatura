@@ -67,6 +67,9 @@ If no row changes, there was not enough stock and the whole invoice transaction 
 A `CHECK (Quantity >= 0)` constraint is the last line of defence. A test fires 20 parallel requests
 at a stock of 5 and expects exactly 5 to succeed.
 
+**No deadlocks between documents.** Invoices, cancellations and receipts that touch several products lock
+the stock rows in product order, so two of them never wait for each other.
+
 **Gapless invoice numbers.** The yearly counter lives in an `InvoiceSequences` row that is incremented
 inside the invoice transaction. A failed invoice rolls back its number too, so numbers have no gaps;
 parallel invoices queue on the row lock. Year and date use Turkish time (UTC+3).
@@ -74,7 +77,9 @@ parallel invoices queue on the row lock. Year and date use Turkish time (UTC+3).
 **Idempotency.** `POST /api/invoices` accepts an `Idempotency-Key` header, scoped per user and valid for
 24 hours. Repeating the same request returns the original invoice (`200`) instead of creating a second
 one; the same key with a different body returns `422`; a repeat while the first request is still
-running returns `409`. A failed request frees its key so the client can retry.
+running returns `409`. A failed request frees its key so the client can retry. If the
+process dies instead, the key is free again after five minutes; should the first request still be alive
+then, its transaction notices that it lost the key and rolls back.
 
 The invoice screen relies on this: if the connection drops while an invoice is being issued, the form
 locks and can only repeat the same request with the same key, so a second invoice cannot appear.
@@ -88,7 +93,8 @@ deployment an `HttpOnly` cookie would be the safer choice still.
 **Error codes.** Clients must not depend on the wording of a message. Conflicts that a client has to tell
 apart carry a stable `code` next to the title, for example `insufficient_stock`.
 
-**Login limit.** One address gets 20 login attempts per minute, then `429`. The counter is in memory, so
+**Sign-in.** An unknown email costs the same work as a wrong password, so timing does not reveal who has
+an account, and the app refuses to start with a signing key under 32 bytes. One address gets 20 login attempts per minute, then `429`. The counter is in memory, so
 it is per instance, and behind a reverse proxy the forwarded address has to be configured first.
 
 **One line, one colour.** Orange is reserved for the stock line, what is below it and the count of waiting
