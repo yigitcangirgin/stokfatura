@@ -14,6 +14,9 @@ public static class ErrorCodes
     public const string InsufficientStock = "insufficient_stock";
     public const string RequestInProgress = "request_in_progress";
     public const string DiscountLimit = "discount_limit";
+    public const string StaleVersion = "stale_version";
+    public const string Inactive = "inactive";
+    public const string LastAdmin = "last_admin";
 }
 
 public class ForbiddenException(string message) : Exception(message);

@@ -58,7 +58,7 @@ public class UsersController(AppDbContext db, IPasswordHasher<User> hasher) : Co
             user.SessionVersion++;
             db.AddAudit(nameof(User), id, "Updated", new() { ["Roles"] = new { old = before, @new = after } });
         }
-        await db.SaveChangesAsync();
+        await SaveKeepingAnAdminAsync();
         return UserDto.From(user);
     }
 
@@ -97,8 +97,25 @@ public class UsersController(AppDbContext db, IPasswordHasher<User> hasher) : Co
             // Otherwise a token from before would work again once the account is opened.
             user.SessionVersion++;
         }
-        await db.SaveChangesAsync();
+        await SaveKeepingAnAdminAsync();
         return NoContent();
+    }
+
+    /// <summary>
+    /// Nobody can remove their own rights, but two administrators could remove each other's at the same moment.
+    /// The lock makes the second one wait, and then see that nobody else is left.
+    /// </summary>
+    private async Task SaveKeepingAnAdminAsync()
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlAsync(
+            $"EXEC sp_getapplock @Resource = 'administrators', @LockMode = 'Exclusive', @LockOwner = 'Transaction'");
+        await db.SaveChangesAsync();
+        if (!await db.Users.AnyAsync(u => u.IsActive && u.Roles.Any(r => r.Role == Role.Admin)))
+        {
+            throw new ConflictException("At least one active administrator is required.", ErrorCodes.LastAdmin);
+        }
+        await tx.CommitAsync();
     }
 
     private async Task<User> Find(int id) =>
