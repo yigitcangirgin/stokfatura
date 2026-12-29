@@ -20,6 +20,8 @@ for a second person, who sees what it would do to the stock:
 
 ![New invoice screen: lines, VAT by rate and the total](docs/invoice.png)
 
+![Purchase order with the goods receipt form for what is still expected](docs/receipt.png)
+
 ## Try it
 
 With Docker running:
@@ -61,9 +63,10 @@ Do not deploy that file as it is. SQL Server's image is built for x64; ARM machi
 - **Audit log.** Old and new values for every change to products, parties, purchase orders, invoices
   and users. Password hashes are never written.
 - **Web app.** An overview of sales and stock, and screens for the daily work: stock levels, purchase
-  approval and invoices. Charts can be grouped, switched to another view or read as a table, and work
+  requests and orders, approval, goods receipt, and invoices with their cancellation. Each role sees
+  only the actions it may take, and the API checks them again. Charts can be grouped, switched to another view or read as a table, and work
   with the keyboard. A light and a dark theme, following the device until one is chosen. Turkish and English, with the
-  numbers, dates and decimal mark of each; invoice documents stay Turkish. Purchase requests, goods receipt, cancellations and administration are API only for now.
+  numbers, dates and decimal mark of each; invoice documents stay Turkish. Administration is API only for now.
 - **Reports.** Stock with critical items, sales by VAT rate, day, product and customer
   for a date range, purchases by supplier.
 
