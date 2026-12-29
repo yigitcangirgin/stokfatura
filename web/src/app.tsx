@@ -4,6 +4,7 @@ import { useSession } from './api/session'
 import { Loading } from './components'
 import { Crash } from './crash'
 import { homeFor } from './home'
+import { t, useLanguage } from './language'
 import { Approvals } from './screens/approvals'
 import { InvoiceDetail } from './screens/invoice-detail'
 import { Invoices } from './screens/invoices'
@@ -24,10 +25,11 @@ function Home() {
 }
 
 function NotFound() {
+  useLanguage()
   return (
     <>
-      <h1>Bu sayfa yok</h1>
-      <p><Link to="/">Ana sayfaya dön</Link></p>
+      <h1>{t('Bu sayfa yok', 'This page does not exist')}</h1>
+      <p><Link to="/">{t('Ana sayfaya dön', 'Go to the home page')}</Link></p>
     </>
   )
 }

@@ -1,12 +1,14 @@
 import type { StockMovement, StockRow } from '../api/types'
+import { t, type Text } from '../language'
 import { quantity as format } from './format'
 
-export const movementName: Record<StockMovement['type'], string> = {
-  PurchaseReceipt: 'Mal kabul',
-  Sale: 'Satış',
-  InvoiceCancellation: 'Fatura iptali',
-  Adjustment: 'Düzeltme',
+const movements: Record<StockMovement['type'], Text> = {
+  PurchaseReceipt: ['Mal kabul', 'Goods receipt'],
+  Sale: ['Satış', 'Sale'],
+  InvoiceCancellation: ['Fatura iptali', 'Invoice cancellation'],
+  Adjustment: ['Düzeltme', 'Adjustment'],
 }
+export const movementName = (type: StockMovement['type']) => t(...movements[type])
 
 /** Height of the stock line as a share of the chart height. */
 export const LINE = 0.27
@@ -31,8 +33,8 @@ export const closeness = (row: StockRow) =>
 
 /** "5 altında", or "5 adet altında" where the unit is known. */
 export function distance(quantity: number, critical: number, unit = ''): string {
-  if (quantity === critical) return 'tam çizgide'
-  return [format(Math.abs(quantity - critical)), unit, quantity < critical ? 'altında' : 'üstünde'].filter(Boolean).join(' ')
+  if (quantity === critical) return t('tam çizgide', 'on the line')
+  return [format(Math.abs(quantity - critical)), unit, quantity < critical ? t('altında', 'below') : t('üstünde', 'above')].filter(Boolean).join(' ')
 }
 
 /** The 15 products closest to (or furthest below) their line. Without a critical level there is no line. */

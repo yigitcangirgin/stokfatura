@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { MoonIcon, SunIcon } from './icons'
+import { t } from './language'
 
 type Theme = 'light' | 'dark'
 
@@ -32,7 +33,7 @@ export function ThemeButton() {
     return () => listeners.delete(notify)
   }, current)
   const next = theme === 'dark' ? 'light' : 'dark'
-  const label = next === 'dark' ? 'Karanlık moda geç' : 'Aydınlık moda geç'
+  const label = next === 'dark' ? t('Karanlık moda geç', 'Switch to dark mode') : t('Aydınlık moda geç', 'Switch to light mode')
 
   const change = () => {
     show(next)

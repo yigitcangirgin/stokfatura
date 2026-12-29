@@ -4,6 +4,7 @@ import { ApiError, get, post } from '../api/client'
 import { hasRole, useSession } from '../api/session'
 import type { PurchaseOrder, StockRow } from '../api/types'
 import { Done, LoadStatus, Problem } from '../components'
+import { plural, t, useLanguage, type Text } from '../language'
 import { date, money, quantity, unitName } from '../lib/format'
 import { describe } from '../lib/messages'
 import { barHeight, distance, LINE } from '../lib/stock'
@@ -11,30 +12,31 @@ import { useLoad } from '../lib/useLoad'
 import { usePendingOrders } from '../shell'
 import { Table } from '../table'
 
-const OWN_ORDER = 'Bu talebi sen açtın. Kendi talebini onaylayamazsın.'
+const OWN_ORDER: Text = ['Bu talebi sen açtın. Kendi talebini onaylayamazsın.', 'You made this request. You cannot approve your own.']
 
 export function Approvals() {
+  useLanguage()
   const orders = usePendingOrders()
   const [params, setParams] = useSearchParams()
-  const [message, setMessage] = useState<{ text: string; bad: boolean }>()
+  const [message, setMessage] = useState<{ text: Text; bad: boolean }>()
   const pending = orders.data ?? []
   const selected = pending.find((order) => order.id === Number(params.get('siparis'))) ?? pending[0]
 
   return (
     <>
-      <title>Satın alma onayı | Restockline</title>
+      <title>{t('Satın alma onayı | Restockline', 'Purchase approval | Restockline')}</title>
       <h1>
-        {!orders.data ? 'Satın alma onayı'
-          : pending.length > 0 ? `${pending.length} sipariş karar bekliyor`
-          : 'Onay bekleyen sipariş yok'}
+        {!orders.data ? t('Satın alma onayı', 'Purchase approval')
+          : pending.length > 0 ? t(`${pending.length} sipariş karar bekliyor`, `${plural(pending.length, 'order')} waiting for a decision`)
+          : t('Onay bekleyen sipariş yok', 'No orders waiting for approval')}
       </h1>
-      {message && (message.bad ? <Problem>{message.text}</Problem> : <Done>{message.text}</Done>)}
+      {message && (message.bad ? <Problem>{t(...message.text)}</Problem> : <Done>{t(...message.text)}</Done>)}
       <LoadStatus loads={[orders]} bars={8} />
       {orders.data && pending.length === 0 && (
-        <p className="empty">Onay sınırını aşan yeni bir talep açılınca burada görünür.</p>
+        <p className="empty">{t('Onay sınırını aşan yeni bir talep açılınca burada görünür.', 'New requests above the approval limit appear here.')}</p>
       )}
       {pending.length > 1 && (
-        <div className="orders" role="group" aria-label="Bekleyen siparişler">
+        <div className="orders" role="group" aria-label={t('Bekleyen siparişler', 'Waiting orders')}>
           {pending.map((order) => (
             <button key={order.id} aria-pressed={order === selected}
               onClick={() => { setParams({ siparis: String(order.id) }, { replace: true }); setMessage(undefined) }}>
@@ -52,7 +54,7 @@ export function Approvals() {
   )
 }
 
-function Order({ order, onSettled }: { order: PurchaseOrder; onSettled: (text: string, bad: boolean) => void }) {
+function Order({ order, onSettled }: { order: PurchaseOrder; onSettled: (text: Text, bad: boolean) => void }) {
   const user = useSession()!
   const sending = useRef(false)
   const [busy, setBusy] = useState(false)
@@ -64,11 +66,11 @@ function Order({ order, onSettled }: { order: PurchaseOrder; onSettled: (text: s
     try {
       await post(`/api/purchase-orders/${order.id}/${action}`)
       onSettled(action === 'approve'
-        ? `Sipariş #${order.id} onaylandı. Satın almacı siparişi verebilir.`
-        : `Sipariş #${order.id} reddedildi. Talep satın almacıya döndü.`, false)
+        ? [`Sipariş #${order.id} onaylandı. Satın almacı siparişi verebilir.`, `Order #${order.id} approved. The purchaser can now place it.`]
+        : [`Sipariş #${order.id} reddedildi. Talep satın almacıya döndü.`, `Order #${order.id} rejected. The request went back to the purchaser.`], false)
     } catch (error) {
       onSettled(error instanceof ApiError && error.status === 409
-        ? 'Bu sipariş değişmiş, liste yenilendi.'
+        ? ['Bu sipariş değişmiş, liste yenilendi.', 'This order has changed, so the list was refreshed.']
         : describe(error), true)
       // Only a failed decision unlocks: a decided order stays locked until the new list drops it.
       sending.current = false
@@ -79,30 +81,30 @@ function Order({ order, onSettled }: { order: PurchaseOrder; onSettled: (text: s
   return (
     <div className={order.lines.length > 1 ? 'split several' : 'split'}>
       <section className="card pad">
-        <p className="mute">Sipariş #{order.id}, {date(order.createdAt)}</p>
+        <p className="mute">{t('Sipariş', 'Order')} #{order.id}, {date(order.createdAt)}</p>
         <p className="big">{money(order.total)} TL</p>
-        <p className="mute">KDV hariç. Onay sınırını aştığı için burada.</p>
+        <p className="mute">{t('KDV hariç. Onay sınırını aştığı için burada.', 'Excluding VAT. It is here because it is above the approval limit.')}</p>
         <dl>
-          <dt>Tedarikçi</dt><dd>{order.supplierTitle}</dd>
-          <dt>Talep eden</dt><dd>{order.createdByName}</dd>
+          <dt>{t('Tedarikçi', 'Supplier')}</dt><dd>{order.supplierTitle}</dd>
+          <dt>{t('Talep eden', 'Requested by')}</dt><dd>{order.createdByName}</dd>
         </dl>
         <Table rows={order.lines} id={(line) => line.productId} columns={[
-          { header: 'Ürün', heading: true, cell: (line) => line.name },
-          { header: 'Miktar', right: true, cell: (line) => `${quantity(line.quantity)} ${unitName[line.unit]}` },
-          { header: 'Birim fiyat', right: true, cell: (line) => money(line.unitCost) },
-          { header: 'Tutar', right: true, cell: (line) => <b>{money(line.quantity * line.unitCost)}</b> },
+          { header: t('Ürün', 'Product'), heading: true, cell: (line) => line.name },
+          { header: t('Miktar', 'Quantity'), right: true, cell: (line) => `${quantity(line.quantity)} ${unitName(line.unit)}` },
+          { header: t('Birim fiyat', 'Unit price'), right: true, cell: (line) => money(line.unitCost) },
+          { header: t('Tutar', 'Amount'), right: true, cell: (line) => <b>{money(line.quantity * line.unitCost)}</b> },
         ]} />
       </section>
       <StockEffect order={order} />
-      <section className="card decide" aria-label="Karar">
-        {!hasRole(user, 'Approver') ? <p>Kararı yalnızca onaylayan verebilir.</p>
-          : order.createdByUserId === user.userId ? <p>{OWN_ORDER}</p>
+      <section className="card decide" aria-label={t('Karar', 'Decision')}>
+        {!hasRole(user, 'Approver') ? <p>{t('Kararı yalnızca onaylayan verebilir.', 'Only an approver can decide.')}</p>
+          : order.createdByUserId === user.userId ? <p>{t(...OWN_ORDER)}</p>
           : (
             <>
-              <p className="mute">Onaylarsan satın almacı siparişi verebilir. Reddedersen talep ona geri döner.</p>
+              <p className="mute">{t('Onaylarsan satın almacı siparişi verebilir. Reddedersen talep ona geri döner.', 'If you approve, the purchaser can place the order. If you reject, the request goes back to them.')}</p>
               <div>
-                <button className="ghost" disabled={busy} onClick={() => decide('reject')}>Reddet</button>
-                <button className="primary" disabled={busy} onClick={() => decide('approve')}>Onayla</button>
+                <button className="ghost" disabled={busy} onClick={() => decide('reject')}>{t('Reddet', 'Reject')}</button>
+                <button className="primary" disabled={busy} onClick={() => decide('approve')}>{t('Onayla', 'Approve')}</button>
               </div>
             </>
           )}
@@ -115,19 +117,19 @@ function StockEffect({ order }: { order: PurchaseOrder }) {
   const stock = useLoad(() => get<StockRow[]>('/api/stock'), 'stock')
   return (
     <section className="card pad">
-      <h2>Onaylarsan stok ne olur?</h2>
-      <p className="mute">Çubuklarda çizginin üstünde ölçek sıkıştırılmıştır.</p>
+      <h2>{t('Onaylarsan stok ne olur?', 'What happens to stock if you approve?')}</h2>
+      <p className="mute">{t('Çubuklarda çizginin üstünde ölçek sıkıştırılmıştır.', 'The scale of the bars is compressed above the line.')}</p>
       <LoadStatus loads={[stock]} bars={6} />
       {stock.data && order.lines.map((line) => {
         const row = stock.data!.find((r) => r.productId === line.productId)
         if (!row) return null
         const critical = row.criticalStockLevel
-        const unit = unitName[line.unit]
+        const unit = unitName(line.unit)
         if (critical === 0) {
           return (
             <div key={line.productId} className="effect">
               <h3>{line.name}</h3>
-              <p>Bugün {quantity(row.quantity)}, mal gelince {quantity(row.quantity + line.quantity)} {unit}. Bu ürünün stok çizgisi yok.</p>
+              <p>{t('Bugün', 'Today')} {quantity(row.quantity)}, {t('mal gelince', 'after delivery')} {quantity(row.quantity + line.quantity)} {unit}. {t('Bu ürünün stok çizgisi yok.', 'This product has no stock line.')}</p>
             </div>
           )
         }
@@ -135,14 +137,14 @@ function StockEffect({ order }: { order: PurchaseOrder }) {
           <div key={line.productId} className="effect">
             <h3>{line.name}</h3>
             <p>
-              <Position amount={row.quantity} critical={critical} label="Bugün" unit={unit} />{' '}
-              <Position amount={row.quantity + line.quantity} critical={critical} label="Mal gelince" unit={unit} />
+              <Position amount={row.quantity} critical={critical} label={t('Bugün', 'Today')} unit={unit} />{' '}
+              <Position amount={row.quantity + line.quantity} critical={critical} label={t('Mal gelince', 'After delivery')} unit={unit} />
             </p>
             <div className="tanks">
-              <Tank label="Bugün" amount={row.quantity} critical={critical} />
-              <Tank label="Mal gelince" amount={row.quantity + line.quantity} from={row.quantity} critical={critical} />
+              <Tank label={t('Bugün', 'Today')} amount={row.quantity} critical={critical} />
+              <Tank label={t('Mal gelince', 'After delivery')} amount={row.quantity + line.quantity} from={row.quantity} critical={critical} />
             </div>
-            <p className="mute">Turuncu çizgi: {quantity(critical)} {unit}.</p>
+            <p className="mute">{t('Turuncu çizgi', 'Orange line')}: {quantity(critical)} {unit}.</p>
           </div>
         )
       })}
@@ -150,11 +152,11 @@ function StockEffect({ order }: { order: PurchaseOrder }) {
   )
 }
 
-/** The same facts as the bars, in words: "Bugün çizginin 3 adet altında." */
+/** The same facts as the bars, in words: "Bugün çizginin 3 adet altında." or "Today 3 pcs below the line." */
 function Position({ label, amount, critical, unit }: { label: string; amount: number; critical: number; unit: string }) {
   return (
     <span className={amount < critical ? 'gap low-text' : ''}>
-      {label} {amount === critical ? 'tam çizgide' : `çizginin ${distance(amount, critical, unit)}`}.
+      {label} {amount === critical ? t('tam çizgide', 'exactly on the line') : t(`çizginin ${distance(amount, critical, unit)}`, `${distance(amount, critical, unit)} the line`)}.
     </span>
   )
 }

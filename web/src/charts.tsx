@@ -6,6 +6,7 @@ import { area, line } from '@visx/shape'
 import { useReducedMotion } from 'motion/react'
 import * as m from 'motion/react-m'
 import { useId, useState, type ReactNode } from 'react'
+import { plural, t } from './language'
 import { date, money, quantity, rounded, shortDate } from './lib/format'
 import type { StockPoint } from './lib/history'
 import { dayOf, periodName, type Period, type Step } from './lib/sales'
@@ -60,6 +61,8 @@ function Plot({ label, height, count, nearest, x, describe, tip, children }: {
 
 const tick = (textAnchor: 'middle' | 'end') => () => ({ className: 'tick', textAnchor, fill: undefined, fontSize: undefined, fontFamily: undefined })
 
+const invoices = (count: number) => t(`${count} fatura`, plural(count, 'invoice'))
+
 export type Measure = 'net' | 'invoiceCount'
 export type Shape = 'bars' | 'line'
 
@@ -70,7 +73,7 @@ export function SalesChart({ periods, step, measure, shape }: {
   shape: Shape
 }) {
   const still = useReducedMotion()
-  const show = (value: number) => (measure === 'net' ? `${money(value)} TL` : `${quantity(value)} fatura`)
+  const show = (value: number) => (measure === 'net' ? `${money(value)} TL` : invoices(value))
   const xOf = (width: number) => scaleBand({
     domain: periods.map((period) => period.start), range: [MARGIN.left, width - MARGIN.right], paddingInner: 0.28, paddingOuter: 0.1,
   })
@@ -80,7 +83,7 @@ export function SalesChart({ periods, step, measure, shape }: {
   }
 
   return (
-    <Plot label="Satış grafiği" height={270} count={periods.length} x={middle}
+    <Plot label={t('Satış grafiği', 'Sales chart')} height={270} count={periods.length} x={middle}
       nearest={(px, width) => {
         const x = xOf(width)
         const index = Math.floor((px - x(periods[0]!.start)! + (x.step() - x.bandwidth()) / 2) / x.step())
@@ -91,7 +94,7 @@ export function SalesChart({ periods, step, measure, shape }: {
         <>
           <b>{show(periods[i]![measure])}</b>
           <span>{periodName(periods[i]!.start, step)}</span>
-          <span>{measure === 'net' ? `${periods[i]!.invoiceCount} fatura` : `${money(periods[i]!.net)} TL`}</span>
+          <span>{measure === 'net' ? invoices(periods[i]!.invoiceCount) : `${money(periods[i]!.net)} TL`}</span>
         </>
       )}>
       {({ width, height, active }) => {
@@ -141,11 +144,11 @@ export function HistoryChart({ points, critical, unit }: { points: StockPoint[];
   const clip = useId()
   const xOf = (width: number) => scaleTime({ domain: [points[0]!.time, points.at(-1)!.time], range: [44, width - 6] })
   const what = ({ movement }: StockPoint, index: number) =>
-    movement ? `${movementName[movement.type]} ${movement.quantity > 0 ? '+' : ''}${quantity(movement.quantity)}` : index === 0 ? 'Dönem başı' : 'Bugün'
+    movement ? `${movementName(movement.type)} ${movement.quantity > 0 ? '+' : ''}${quantity(movement.quantity)}` : index === 0 ? t('Dönem başı', 'Start of the period') : t('Bugün', 'Today')
   const day = (point: StockPoint) => date(new Date(point.time).toISOString())
 
   return (
-    <Plot label="Stok geçmişi" height={190} count={points.length} x={(i, width) => xOf(width)(points[i]!.time)}
+    <Plot label={t('Stok geçmişi', 'Stock history')} height={190} count={points.length} x={(i, width) => xOf(width)(points[i]!.time)}
       nearest={(px, width) => {
         const x = xOf(width)
         return points.reduce((best, point, i) => (Math.abs(x(point.time) - px) < Math.abs(x(points[best]!.time) - px) ? i : best), 0)

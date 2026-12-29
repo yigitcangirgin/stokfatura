@@ -1,28 +1,31 @@
 import type { Unit } from '../api/types'
+import { currentLanguage, t, type Text } from '../language'
 
-const moneyFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const quantityFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 3 })
-const dateFormat = new Intl.DateTimeFormat('tr-TR', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'Europe/Istanbul',
+const formats = (locale: string, length: 'long' | 'short') => ({
+  money: new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  quantity: new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }),
+  rounded: new Intl.NumberFormat(locale, { notation: 'compact', compactDisplay: length, maximumFractionDigits: 1 }),
+  percent: new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }),
+  date: new Intl.DateTimeFormat(locale, { day: 'numeric', month: length, year: 'numeric', timeZone: 'Europe/Istanbul' }),
+  day: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+  month: new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }),
 })
+const byLanguage = { tr: formats('tr-TR', 'long'), en: formats('en-GB', 'short') }
+const format = () => byLanguage[currentLanguage()]
 
-export const money = (value: number) => moneyFormat.format(value)
+export const money = (value: number) => format().money.format(value)
 /** With a real minus sign, which is as wide as the plus and does not break off at a line end. */
-export const quantity = (value: number) => quantityFormat.format(value).replace('-', '−')
-export const date = (value: string) => dateFormat.format(new Date(value))
+export const quantity = (value: number) => format().quantity.format(value).replace('-', '−')
+export const date = (value: string) => format().date.format(new Date(value))
 
-const roundedFormat = new Intl.NumberFormat('tr-TR', { notation: 'compact', compactDisplay: 'long', maximumFractionDigits: 1 })
-const percentFormat = new Intl.NumberFormat('tr-TR', { style: 'percent', maximumFractionDigits: 0 })
-const dayFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-const monthFormat = new Intl.DateTimeFormat('tr-TR', { month: 'short', timeZone: 'UTC' })
-
-/** For places without room for every digit: "12,5 bin". */
-export const rounded = (value: number) => roundedFormat.format(value)
-export const percent = (value: number) => percentFormat.format(value)
+/** For places without room for every digit: "12,5 bin" or "12.5k". */
+export const rounded = (value: number) => format().rounded.format(value)
+/** `value` is out of 100: 20 gives "%20" or "20%". */
+export const percent = (value: number) => format().percent.format(value / 100)
 /** `day` is yyyy-MM-dd. */
-export const shortDate = (day: string, onlyMonth = false) => (onlyMonth ? monthFormat : dayFormat).format(new Date(day))
+export const shortDate = (day: string, onlyMonth = false) => (onlyMonth ? format().month : format().day).format(new Date(day))
 
-export const unitName: Record<Unit, string> = { Piece: 'adet', Kg: 'kg', Box: 'kutu' }
+export const decimalMark = () => t(',', '.')
+
+const units: Record<Unit, Text> = { Piece: ['adet', 'pcs'], Kg: ['kg', 'kg'], Box: ['kutu', 'box'] }
+export const unitName = (unit: Unit) => t(...units[unit])

@@ -1,11 +1,14 @@
+import { t, useLanguage } from './language'
+
 /** Replaces the page when a screen fails to draw. A reload starts from saved data, so nothing is lost. */
 export function Crash() {
+  useLanguage()
   return (
     <main className="crash">
-      <title>Beklenmeyen hata | Restockline</title>
-      <h1>Bu ekran açılamadı</h1>
-      <p>Beklenmeyen bir hata oldu. Kayıtların güvende; sayfayı yenileyince devam edebilirsin.</p>
-      <button className="primary" onClick={() => window.location.reload()}>Sayfayı yenile</button>
+      <title>{t('Beklenmeyen hata | Restockline', 'Unexpected error | Restockline')}</title>
+      <h1>{t('Bu ekran açılamadı', 'This screen could not be opened')}</h1>
+      <p>{t('Beklenmeyen bir hata oldu. Kayıtların güvende; sayfayı yenileyince devam edebilirsin.', 'Something unexpected went wrong. Your records are safe; reload the page to continue.')}</p>
+      <button className="primary" onClick={() => window.location.reload()}>{t('Sayfayı yenile', 'Reload the page')}</button>
     </main>
   )
 }

@@ -4,33 +4,35 @@ import { ApiError, post } from '../api/client'
 import { sessionHasExpired, signIn, useSession } from '../api/session'
 import type { Session } from '../api/types'
 import { Problem } from '../components'
+import { LanguageButton, t, useLanguage, type Text } from '../language'
 import { describe } from '../lib/messages'
 import { ThemeButton } from '../theme'
 
 /** Public accounts of the seeded demo database, also listed in the README. */
-const demoUsers = [
-  { role: 'Satın almacı', does: 'Siparişleri izler', name: 'Ayşe Yıldız', email: 'satinalma@ornek-toptan.example' },
-  { role: 'Onaylayan', does: 'Siparişe karar verir', name: 'Hakan Öztürk', email: 'onay@ornek-toptan.example' },
-  { role: 'Depocu', does: 'Stoğu izler', name: 'Emre Çelik', email: 'depo@ornek-toptan.example' },
-  { role: 'Satışçı', does: 'Fatura keser', name: 'Selin Aydın', email: 'satis@ornek-toptan.example' },
+const demoUsers: { role: Text; does: Text; name: string; email: string }[] = [
+  { role: ['Satın almacı', 'Purchaser'], does: ['Siparişleri izler', 'Follows the orders'], name: 'Ayşe Yıldız', email: 'satinalma@ornek-toptan.example' },
+  { role: ['Onaylayan', 'Approver'], does: ['Siparişe karar verir', 'Decides on orders'], name: 'Hakan Öztürk', email: 'onay@ornek-toptan.example' },
+  { role: ['Depocu', 'Warehouse'], does: ['Stoğu izler', 'Watches the stock'], name: 'Emre Çelik', email: 'depo@ornek-toptan.example' },
+  { role: ['Satışçı', 'Sales'], does: ['Fatura keser', 'Issues invoices'], name: 'Selin Aydın', email: 'satis@ornek-toptan.example' },
 ]
 const demoPassword = 'Demo-Passw0rd!'
 
 const bars = [180, 140, 96, 200, 38, 150, 110, 24, 170]
 
 export function Login() {
+  useLanguage()
   const session = useSession()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<Text>()
   if (session) return <Navigate to="/" replace />
 
   const submit = async (email: string, password: string) => {
     setBusy(true)
-    setError('')
+    setError(undefined)
     try {
       signIn(await post<Session>('/api/auth/login', { email, password }))
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 401 ? 'E-posta ya da şifre hatalı.' : describe(e))
+      setError(e instanceof ApiError && e.status === 401 ? ['E-posta ya da şifre hatalı.', 'The email or password is wrong.'] : describe(e))
       setBusy(false)
     }
   }
@@ -42,12 +44,12 @@ export function Login() {
 
   return (
     <div className="login">
-      <title>Giriş | Restockline</title>
+      <title>{t('Giriş | Restockline', 'Sign in | Restockline')}</title>
       <section className="login-story" aria-label="Restockline">
         <span className="logo">Restockline</span>
         <div>
-          <h1>Stok çizginin altına inmeden haberin olsun.</h1>
-          <p>Stok, satın alma onayı ve fatura tek yerde.</p>
+          <h1>{t('Stok çizginin altına inmeden haberin olsun.', 'Know before stock falls below the line.')}</h1>
+          <p>{t('Stok, satın alma onayı ve fatura tek yerde.', 'Stock, purchase approval and invoices in one place.')}</p>
         </div>
         <div className="bars" aria-hidden="true">
           {bars.map((height, i) => <i key={i} className={height < 62 ? 'low' : ''} style={{ '--share': height / 200, '--i': i }} />)}
@@ -55,22 +57,22 @@ export function Login() {
       </section>
       <main className="login-panel">
         <div className="login-box">
-          <div className="heading"><h2>Giriş yap</h2><ThemeButton /></div>
-          {sessionHasExpired() && <p className="info" role="status">Oturumun doldu, yeniden giriş yap.</p>}
+          <div className="heading"><h2>{t('Giriş yap', 'Sign in')}</h2><div className="switches"><LanguageButton /><ThemeButton /></div></div>
+          {sessionHasExpired() && <p className="info" role="status">{t('Oturumun doldu, yeniden giriş yap.', 'Your session has expired. Sign in again.')}</p>}
           <form onSubmit={onSubmit}>
-            <label>E-posta<input name="email" type="email" autoComplete="username" required /></label>
-            <label>Şifre<input name="password" type="password" autoComplete="current-password" required /></label>
-            {error && <Problem>{error}</Problem>}
-            <button className="primary" disabled={busy}>{busy ? 'Giriş yapılıyor…' : 'Giriş yap'}</button>
+            <label>{t('E-posta', 'Email')}<input name="email" type="email" autoComplete="username" required /></label>
+            <label>{t('Şifre', 'Password')}<input name="password" type="password" autoComplete="current-password" required /></label>
+            {error && <Problem>{t(...error)}</Problem>}
+            <button className="primary" disabled={busy}>{busy ? t('Giriş yapılıyor…', 'Signing in…') : t('Giriş yap', 'Sign in')}</button>
           </form>
           {(import.meta.env.DEV || import.meta.env.VITE_DEMO === 'true') && (
             <div>
-              <h3>Ya da demo hesabıyla dene</h3>
+              <h3>{t('Ya da demo hesabıyla dene', 'Or try a demo account')}</h3>
               <div className="roles">
                 {demoUsers.map((user) => (
                   <button key={user.email} disabled={busy} onClick={() => submit(user.email, demoPassword)}>
-                    <strong>{user.role}</strong>
-                    <span>{user.does}</span>
+                    <strong>{t(...user.role)}</strong>
+                    <span>{t(...user.does)}</span>
                     <span>{user.name}</span>
                   </button>
                 ))}

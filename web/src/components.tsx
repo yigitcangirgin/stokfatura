@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ApiError, download } from './api/client'
 import { AlertIcon, CheckIcon } from './icons'
+import { t } from './language'
 import { describe } from './lib/messages'
 import type { Load } from './lib/useLoad'
 
@@ -19,10 +20,10 @@ export function LoadStatus({ loads, bars = 3 }: { loads: Load<unknown>[]; bars?:
     const missing = failed[0]!.error instanceof ApiError && failed[0]!.error.status === 404
     return (
       <Problem>
-        <p>{describe(failed[0]!.error)}</p>
+        <p>{t(...describe(failed[0]!.error))}</p>
         {!missing && (
           <button className="link" onClick={() => failed.forEach((load) => load.reload())}>
-            Yeniden dene
+            {t('Yeniden dene', 'Try again')}
           </button>
         )}
       </Problem>
@@ -33,7 +34,7 @@ export function LoadStatus({ loads, bars = 3 }: { loads: Load<unknown>[]; bars?:
 
 export const Loading = ({ bars }: { bars: number }) => (
   <div className="card pad skeleton" role="status">
-    <span className="hidden">Yükleniyor…</span>
+    <span className="hidden">{t('Yükleniyor…', 'Loading…')}</span>
     {Array.from({ length: bars }, (_, i) => <i key={i} />)}
   </div>
 )
@@ -57,9 +58,9 @@ export function PdfButton({ id, number }: { id: number; number: string }) {
   return (
     <>
       <button className="primary" disabled={state.busy} onClick={save}>
-        {state.busy ? 'Hazırlanıyor…' : 'PDF indir'}
+        {state.busy ? t('Hazırlanıyor…', 'Preparing…') : t('PDF indir', 'Download PDF (Turkish)')}
       </button>
-      {state.error !== undefined && <Problem>{describe(state.error)}</Problem>}
+      {state.error !== undefined && <Problem>{t(...describe(state.error))}</Problem>}
     </>
   )
 }

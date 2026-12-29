@@ -6,17 +6,18 @@ import { getAll } from './api/client'
 import { signOut, useSession } from './api/session'
 import type { PurchaseOrder, Role } from './api/types'
 import { ApprovalIcon, InvoiceIcon, OverviewIcon, StockIcon } from './icons'
+import { LanguageButton, t, useLanguage, type Text } from './language'
 import { useLoad, type Load } from './lib/useLoad'
 import { ThemeButton } from './theme'
 
 const motion = () => import('./motion').then((file) => file.default)
 
-const roleName: Record<Role, string> = {
-  Admin: 'Yönetici',
-  Purchasing: 'Satın almacı',
-  Approver: 'Onaylayan',
-  Warehouse: 'Depocu',
-  Sales: 'Satışçı',
+const roleName: Record<Role, Text> = {
+  Admin: ['Yönetici', 'Administrator'],
+  Purchasing: ['Satın almacı', 'Purchaser'],
+  Approver: ['Onaylayan', 'Approver'],
+  Warehouse: ['Depocu', 'Warehouse'],
+  Sales: ['Satışçı', 'Sales'],
 }
 
 /** Orders waiting for approval: the menu counts them and two screens show them. */
@@ -35,6 +36,7 @@ const Tab = ({ to, children }: { to: string; children: ReactNode }) => (
 )
 
 export function Shell() {
+  useLanguage()
   const user = useSession()!
   const { pathname } = useLocation()
   const main = useRef<HTMLElement>(null)
@@ -54,26 +56,27 @@ export function Shell() {
   return (
     <LazyMotion features={motion} strict>
       <MotionConfig reducedMotion="user">
-      <a className="skip" href="#icerik" onClick={(e) => { e.preventDefault(); main.current?.focus() }}>İçeriğe geç</a>
+      <a className="skip" href="#icerik" onClick={(e) => { e.preventDefault(); main.current?.focus() }}>{t('İçeriğe geç', 'Skip to content')}</a>
       <header>
         <Link className="logo" to="/"><span>Restockline</span></Link>
-        <nav aria-label="Ekranlar">
-          <Tab to="/ozet"><OverviewIcon /><span>Özet</span></Tab>
-          <Tab to="/stok"><StockIcon /><span>Stok</span></Tab>
+        <nav aria-label={t('Ekranlar', 'Screens')}>
+          <Tab to="/ozet"><OverviewIcon /><span>{t('Özet', 'Overview')}</span></Tab>
+          <Tab to="/stok"><StockIcon /><span>{t('Stok', 'Stock')}</span></Tab>
           <Tab to="/onay">
             <ApprovalIcon />
-            <span className="wide">Satın alma onayı</span>
-            <span className="narrow">Onay</span>
-            {count > 0 && <b className="badge" aria-label={`${count} bekleyen`}>{count}</b>}
+            <span className="wide">{t('Satın alma onayı', 'Purchase approval')}</span>
+            <span className="narrow">{t('Onay', 'Approval')}</span>
+            {count > 0 && <b className="badge" aria-label={t(`${count} bekleyen`, `${count} waiting`)}>{count}</b>}
           </Tab>
-          <Tab to="/fatura"><InvoiceIcon /><span>Fatura</span></Tab>
+          <Tab to="/fatura"><InvoiceIcon /><span>{t('Fatura', 'Invoices')}</span></Tab>
         </nav>
         <div className="who">
           {user.fullName}
-          <span>{user.roles.map((role) => roleName[role]).join(', ')}</span>
+          <span>{user.roles.map((role) => t(...roleName[role])).join(', ')}</span>
         </div>
+        <LanguageButton />
         <ThemeButton />
-        <button className="link" onClick={signOut}>Çıkış</button>
+        <button className="link" onClick={signOut}>{t('Çıkış', 'Sign out')}</button>
       </header>
       <main id="icerik" ref={main} tabIndex={-1}>
         <div key={pathname} className="screen"><Outlet context={pending} /></div>

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { setLanguage } from '../language'
 import { lineAmounts, parseDecimal, totals } from './invoice'
 
 // The same cases as VatCalculatorTests in the API.
@@ -30,4 +31,11 @@ test.each([['1,5', 1.5], ['12', 12], [' 0,125 ', 0.125]])('reads "%s"', (text, v
 
 test.each(['1.5', '1.500', '', '-1', '1e3', '1,', '0,1234', 'on'])('refuses "%s"', (text) => {
   expect(parseDecimal(text, 3)).toBeNull()
+})
+
+test('reads a decimal dot in English and refuses the comma', () => {
+  setLanguage('en')
+  expect(parseDecimal('1.5', 3)).toBe(1.5)
+  expect(parseDecimal('12', 3)).toBe(12)
+  for (const text of ['1,5', '1,500', '1.', '.5', '1.2.3', '0.1234']) expect(parseDecimal(text, 3)).toBeNull()
 })

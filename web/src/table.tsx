@@ -13,12 +13,13 @@ export interface Column<T> {
 }
 
 interface Sorting {
-  header: string
+  /** Its index, because the header text depends on the language. */
+  column: number
   descending: boolean
 }
 
-function sorted<T>(rows: T[], columns: Column<T>[], { header, descending }: Sorting) {
-  const value = columns.find((column) => column.header === header)?.sort
+function sorted<T>(rows: T[], columns: Column<T>[], { column, descending }: Sorting) {
+  const value = columns[column]?.sort
   if (!value) return rows
   const compare = (a: string | number, b: string | number) => {
     if (typeof a === 'string' || typeof b === 'string') return String(a).localeCompare(String(b), 'tr')
@@ -43,18 +44,18 @@ export function Table<T>({ columns, rows, id, rowClass, className, sortedBy = ''
   /** Header of the column that is sorted at first. */
   sortedBy?: string
 }) {
-  const [sorting, setSorting] = useState<Sorting>({ header: sortedBy, descending: false })
+  const [sorting, setSorting] = useState<Sorting>(() => ({ column: columns.findIndex(({ header }) => header === sortedBy), descending: false }))
   return (
     <table role="table" className={className} aria-label={label}>
       <thead role="rowgroup">
         <tr role="row">
-          {columns.map(({ header, right, quiet, sort }) => {
-            const active = sorting.header === header
+          {columns.map(({ header, right, quiet, sort }, column) => {
+            const active = sorting.column === column
             const direction = !sort ? undefined : !active ? 'none' : sorting.descending ? 'descending' : 'ascending'
             return (
               <th key={header} role="columnheader" className={right ? 'right' : ''} aria-sort={direction}>
                 {quiet ? <span className="hidden">{header}</span> : !sort ? header : (
-                  <button className="sort" onClick={() => setSorting({ header, descending: active && !sorting.descending })}>
+                  <button className="sort" onClick={() => setSorting({ column, descending: active && !sorting.descending })}>
                     {header}
                   </button>
                 )}

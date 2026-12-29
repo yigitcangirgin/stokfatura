@@ -1,3 +1,4 @@
+import { t } from '../language'
 import { shortDate } from './format'
 
 export type Step = 'day' | 'week' | 'month'
@@ -33,10 +34,11 @@ const turkishDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul
 export const dayOf = (time: number | Date) => turkishDay.format(time)
 export const today = () => dayOf(new Date())
 
-/** "5 Eki", "5 Eki haftası" or "Eki 2026". */
+/** "5 Eki", "5 Eki haftası" or "Eki 2026"; in English "5 Oct", "Week of 5 Oct" or "Oct 2026". */
 export function periodName(start: string, step: Step) {
   if (step === 'month') return `${shortDate(start, true)} ${start.slice(0, 4)}`
-  return step === 'week' ? `${shortDate(start)} haftası` : shortDate(start)
+  const day = shortDate(start)
+  return step === 'week' ? t(`${day} haftası`, `Week of ${day}`) : day
 }
 
 /** The first day of the week (Monday) or month that `day` is in. */

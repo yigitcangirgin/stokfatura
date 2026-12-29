@@ -6,6 +6,7 @@ import type { SalesGroupRow, SalesReport, StockRow, SupplierPurchaseRow } from '
 import { SalesChart, type Measure, type Shape } from '../charts'
 import { Choice } from '../choice'
 import { LoadStatus } from '../components'
+import { plural, t, useLanguage, type Text } from '../language'
 import { money, percent, quantity } from '../lib/format'
 import { addDays, daysBetween, periodName, salesByPeriod, today, type Step } from '../lib/sales'
 import { barHeight, chartRows, distance, LINE } from '../lib/stock'
@@ -13,20 +14,21 @@ import { useLoad } from '../lib/useLoad'
 import { usePendingOrders } from '../shell'
 import { Table } from '../table'
 
-const ranges = { '30': 'Son 30 gün', '90': 'Son 90 gün', year: 'Bu yıl' }
+const ranges: Record<'30' | '90' | 'year', Text> = { '30': ['Son 30 gün', 'Last 30 days'], '90': ['Son 90 gün', 'Last 90 days'], year: ['Bu yıl', 'This year'] }
 type Range = keyof typeof ranges
 
 export function Overview() {
+  useLanguage()
   const [range, setRange] = useState<Range>('90')
   const to = today()
   const from = range === 'year' ? `${to.slice(0, 4)}-01-01` : addDays(to, 1 - Number(range))
 
   return (
     <>
-      <title>Özet | Restockline</title>
+      <title>{t('Özet | Restockline', 'Overview | Restockline')}</title>
       <div className="heading">
-        <h1>Özet</h1>
-        <Choice label="Tarih aralığı" options={ranges} value={range} onChange={setRange} />
+        <h1>{t('Özet', 'Overview')}</h1>
+        <Choice label={t('Tarih aralığı', 'Date range')} options={ranges} value={range} onChange={setRange} />
       </div>
       <Sales from={from} to={to} />
       <div className="split">
@@ -65,32 +67,32 @@ function Sales({ from, to }: Dates) {
   const periods = data && salesByPeriod(data.days, data.from, data.to, step)
 
   return (
-    <section className="card pad board" aria-label="Net satış">
+    <section className="card pad board" aria-label={t('Net satış', 'Net sales')}>
       <div className="board-head">
         <div>
-          <h2>Net satış</h2>
+          <h2>{t('Net satış', 'Net sales')}</h2>
           {data && (
             <>
               <p className="amount"><b className="big">{money(data.total.net)}</b> TL</p>
-              <p>{data.total.invoiceCount} fatura. {comparison(data.total.net, data.before.net, data.length)}</p>
+              <p>{t(`${data.total.invoiceCount} fatura.`, `${plural(data.total.invoiceCount, 'invoice')}.`)} {comparison(data.total.net, data.before.net, data.length)}</p>
             </>
           )}
         </div>
         <div className="options">
-          <Choice label="Ölçü" options={{ net: 'Tutar', invoiceCount: 'Fatura sayısı' }} value={measure} onChange={setMeasure} />
-          <Choice label="Gruplama" options={{ day: 'Gün', week: 'Hafta', month: 'Ay' }} value={step} onChange={setStep} />
-          <Choice label="Görünüm" options={{ bars: 'Sütun', line: 'Çizgi', table: 'Tablo' }} value={view} onChange={setView} />
+          <Choice label={t('Ölçü', 'Measure')} options={{ net: ['Tutar', 'Amount'], invoiceCount: ['Fatura sayısı', 'Invoice count'] }} value={measure} onChange={setMeasure} />
+          <Choice label={t('Gruplama', 'Group by')} options={{ day: ['Gün', 'Day'], week: ['Hafta', 'Week'], month: ['Ay', 'Month'] }} value={step} onChange={setStep} />
+          <Choice label={t('Görünüm', 'View')} options={{ bars: ['Sütun', 'Bars'], line: ['Çizgi', 'Line'], table: ['Tablo', 'Table'] }} value={view} onChange={setView} />
         </div>
       </div>
       <LoadStatus loads={[sales]} bars={7} />
       {periods && (
         <div className={sales.loading ? 'stale' : ''}>
           {view !== 'table' ? <SalesChart periods={periods} step={step} measure={measure} shape={view} /> : (
-            <div className="scroll" tabIndex={0} role="region" aria-label="Satış tablosu">
-              <Table label="Döneme göre satış" rows={periods.toReversed()} id={(period) => period.start} columns={[
-                { header: 'Dönem', heading: true, cell: (period) => periodName(period.start, step) },
-                { header: 'Fatura', right: true, cell: (period) => period.invoiceCount },
-                { header: 'Net satış (TL)', right: true, cell: (period) => <b>{money(period.net)}</b> },
+            <div className="scroll" tabIndex={0} role="region" aria-label={t('Satış tablosu', 'Sales table')}>
+              <Table label={t('Döneme göre satış', 'Sales by period')} rows={periods.toReversed()} id={(period) => period.start} columns={[
+                { header: t('Dönem', 'Period'), heading: true, cell: (period) => periodName(period.start, step) },
+                { header: t('Fatura', 'Invoices'), right: true, cell: (period) => period.invoiceCount },
+                { header: t('Net satış (TL)', 'Net sales (TL)'), right: true, cell: (period) => <b>{money(period.net)}</b> },
               ]} />
             </div>
           )}
@@ -101,20 +103,25 @@ function Sales({ from, to }: Dates) {
 }
 
 function comparison(net: number, before: number, days: number) {
-  if (before === 0) return `Önceki ${days} günde satış yok.`
+  if (before === 0) return t(`Önceki ${days} günde satış yok.`, `No sales in the ${days} days before.`)
   const change = (net - before) / before
-  if (Math.abs(change) < 0.005) return `Önceki ${days} günle aynı.`
-  return `Önceki ${days} güne göre ${percent(Math.abs(change))} ${change > 0 ? 'fazla' : 'az'}.`
+  if (Math.abs(change) < 0.005) return t(`Önceki ${days} günle aynı.`, `Same as the ${days} days before.`)
+  const size = percent(Math.round(Math.abs(change) * 100))
+  return change > 0
+    ? t(`Önceki ${days} güne göre ${size} fazla.`, `${size} more than the ${days} days before.`)
+    : t(`Önceki ${days} güne göre ${size} az.`, `${size} less than the ${days} days before.`)
 }
 
-const groups = { Product: 'Ürün', Customer: 'Müşteri', Vat: 'KDV oranı' }
+const groups: Record<'Product' | 'Customer' | 'Vat', Text> = { Product: ['Ürün', 'Product'], Customer: ['Müşteri', 'Customer'], Vat: ['KDV oranı', 'VAT rate'] }
+
+const vatName = (rate: string) => t(`${percent(Number(rate))} KDV`, `${percent(Number(rate))} VAT`)
 
 function Breakdown({ from, to }: Dates) {
   const [group, setGroup] = useState<keyof typeof groups>('Product')
   const rows = useLoad(async (): Promise<Share[]> => {
     if (group === 'Vat') {
       const { byRate } = await get<SalesReport>(`/api/reports/sales?${query({ from, to })}`)
-      return byRate.map((row) => ({ id: `v${row.rate}`, name: `%${row.rate} KDV`, value: row.base }))
+      return byRate.map((row) => ({ id: `v${row.rate}`, name: String(row.rate), value: row.base }))
     }
     const sales = await get<SalesGroupRow[]>(`/api/reports/sales-by?group=${group}&${query({ from, to })}`)
     return sales.map((row) => ({ id: `${group}${row.key}`, name: row.label, value: row.net }))
@@ -123,11 +130,11 @@ function Breakdown({ from, to }: Dates) {
   return (
     <section className="card pad">
       <div className="heading">
-        <h2>Satış dağılımı</h2>
-        <Choice label="Dağılım" options={groups} value={group} onChange={setGroup} />
+        <h2>{t('Satış dağılımı', 'Sales breakdown')}</h2>
+        <Choice label={t('Dağılım', 'Breakdown')} options={groups} value={group} onChange={setGroup} />
       </div>
       <LoadStatus loads={[rows]} bars={8} />
-      {rows.data && <Shares rows={rows.data} stale={rows.loading} empty="Bu aralıkta satış yok." />}
+      {rows.data && <Shares rows={rows.data.map((row) => (row.id.startsWith('v') ? { ...row, name: vatName(row.name) } : row))} stale={rows.loading} empty={t('Bu aralıkta satış yok.', 'No sales in this period.')} />}
     </section>
   )
 }
@@ -136,10 +143,10 @@ function Purchases({ from, to }: Dates) {
   const rows = useLoad(() => get<SupplierPurchaseRow[]>(`/api/reports/purchases-by-supplier?${query({ from, to })}`), from + to)
   return (
     <section className="card pad">
-      <h2>Tedarikçilerden alım</h2>
+      <h2>{t('Tedarikçilerden alım', 'Purchases by supplier')}</h2>
       <LoadStatus loads={[rows]} bars={3} />
       {rows.data && (
-        <Shares stale={rows.loading} empty="Bu aralıkta verilmiş sipariş yok."
+        <Shares stale={rows.loading} empty={t('Bu aralıkta verilmiş sipariş yok.', 'No orders placed in this period.')}
           rows={rows.data.map((row) => ({ id: `${row.supplierId}`, name: row.title, value: row.total }))} />
       )}
     </section>
@@ -161,14 +168,14 @@ function Shares({ rows, stale, empty }: { rows: Share[]; stale: boolean; empty: 
   const sorted = rows.toSorted((a, b) => b.value - a.value)
   const rest = sorted.length > MOST ? sorted.slice(MOST - 1) : []
   const shown = rest.length === 0 ? sorted
-    : [...sorted.slice(0, MOST - 1), { id: 'rest', name: `Diğer ${rest.length}`, value: rest.reduce((sum, row) => sum + row.value, 0) }]
+    : [...sorted.slice(0, MOST - 1), { id: 'rest', name: t(`Diğer ${rest.length}`, `${rest.length} others`), value: rest.reduce((sum, row) => sum + row.value, 0) }]
   const largest = Math.max(...shown.map((row) => row.value))
   return (
     <ol className={stale ? 'shares stale' : 'shares'}>
       {shown.map((row, i) => (
         <m.li key={row.id} layout="position">
           <span className="share-name">{row.name}</span>
-          <span><b>{money(row.value)}</b> TL <span className="mute">{percent(row.value / total)}</span></span>
+          <span><b>{money(row.value)}</b> TL <span className="mute">{percent(Math.round((row.value / total) * 100))}</span></span>
           <m.i initial={{ scaleX: 0 }} animate={{ scaleX: row.value / largest }} transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1], delay: i * 0.03 }} />
         </m.li>
       ))}
@@ -182,7 +189,7 @@ function NearLine() {
   const rows = chartRows(stock.data ?? []).slice(0, 5)
   return (
     <section className="card pad">
-      <h2>Çizgiye en yakın ürünler</h2>
+      <h2>{t('Çizgiye en yakın ürünler', 'Products closest to the line')}</h2>
       <LoadStatus loads={[stock]} bars={5} />
       <ul className="near">
         {rows.map((row) => (
@@ -195,7 +202,7 @@ function NearLine() {
           </li>
         ))}
       </ul>
-      {waiting > 0 && <p className="info">{waiting} satın alma siparişi onay bekliyor. <Link to="/onay">Siparişlere git</Link></p>}
+      {waiting > 0 && <p className="info">{t(`${waiting} satın alma siparişi onay bekliyor.`, `${plural(waiting, 'purchase order')} waiting for approval.`)} <Link to="/onay">{t('Siparişlere git', 'Go to the orders')}</Link></p>}
     </section>
   )
 }

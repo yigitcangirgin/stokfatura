@@ -1,3 +1,5 @@
+import { decimalMark } from './format'
+
 /** Amounts in kuruş, as whole numbers. */
 export interface Amounts {
   net: number
@@ -31,11 +33,11 @@ export function totals(lines: { vatRate: number; amounts: Amounts }[]) {
 }
 
 /**
- * Reads a number typed with a decimal comma. A dot is refused: in Turkish "1.500" is
- * fifteen hundred, so guessing could multiply an invoice by a thousand.
+ * Reads a number typed with the decimal mark of the language: a comma in Turkish, a dot in English. The other
+ * one is refused: in Turkish "1.500" is fifteen hundred, so guessing could multiply an invoice by a thousand.
  */
 export function parseDecimal(text: string, maxDecimals: number): number | null {
-  const match = /^\d{1,9}(?:,(\d+))?$/.exec(text.trim())
-  if (!match || (match[1]?.length ?? 0) > maxDecimals) return null
-  return Number(text.trim().replace(',', '.'))
+  const [whole = '', decimals, ...more] = text.trim().split(decimalMark())
+  if (more.length > 0 || !/^\d{1,9}$/.test(whole) || !/^\d+$/.test(decimals ?? '0')) return null
+  return (decimals?.length ?? 0) > maxDecimals ? null : Number(`${whole}.${decimals ?? 0}`)
 }
