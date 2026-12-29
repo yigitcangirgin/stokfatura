@@ -80,6 +80,36 @@ public class ReportsTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Theory]
+    [InlineData("Day")]
+    [InlineData("Product")]
+    [InlineData("Customer")]
+    public async Task Sales_groups_add_up_to_the_sales_report(string group)
+    {
+        var admin = await factory.AdminClientAsync();
+        var customer = await TestData.CreateCustomerAsync(admin, "Grup Müşterisi");
+        var product = await TestData.CreateProductAsync(admin, price: 50m);
+        await TestData.AdjustStockAsync(admin, product.Id, 20m);
+        await InvoicesTests.IssueAsync(admin, customer.Id, product.Id, 3m);
+        await InvoicesTests.IssueAsync(admin, customer.Id, product.Id, 1m);
+        var cancelled = await InvoicesTests.IssueAsync(admin, customer.Id, product.Id, 9m);
+        (await admin.PostAsync($"/api/invoices/{cancelled.Id}/cancel", null)).EnsureSuccessStatusCode();
+        var range = $"from={Today}&to={Today}";
+
+        var total = await admin.GetFromJsonAsync<SalesReport>($"/api/reports/sales?{range}", ApiFactory.Json);
+        var rows = await admin.GetFromJsonAsync<List<SalesGroupRow>>($"/api/reports/sales-by?group={group}&{range}", ApiFactory.Json);
+
+        Assert.Equal(total!.Net, rows!.Sum(r => r.Net));
+        var key = group switch { "Day" => Today, "Product" => $"{product.Id}", _ => $"{customer.Id}" };
+        var row = Assert.Single(rows!, r => r.Key == key);
+        if (group != "Day")
+        {
+            Assert.Equal((2, 200m), (row.InvoiceCount, row.Net));
+        }
+    }
+
+    [Theory]
+    [InlineData("/api/reports/sales-by?group=Day&from=2026-12-10&to=2026-12-01")]
+    [InlineData("/api/reports/sales-by?group=Nothing&from=2026-12-01&to=2026-12-10")]
     [InlineData("/api/reports/sales?from=2026-12-10&to=2026-12-01")]
     [InlineData("/api/reports/purchases-by-supplier?from=2026-12-10&to=2026-12-01")]
     public async Task Invalid_range_returns_400(string url)
