@@ -46,7 +46,8 @@ public class StockService(AppDbContext db, TimeProvider clock)
                 ?? throw new NotFoundException($"Product {productId} was not found.");
             throw new ConflictException(
                 string.Create(CultureInfo.InvariantCulture,
-                    $"Insufficient stock for {balance.Product.Sku}: requested {quantity:0.###}, available {balance.Quantity:0.###}."));
+                    $"Insufficient stock for {balance.Product.Sku}: requested {quantity:0.###}, available {balance.Quantity:0.###}."),
+                ErrorCodes.InsufficientStock);
         }
 
         await RecordAsync(productId, -quantity, type, userId, source, reason);

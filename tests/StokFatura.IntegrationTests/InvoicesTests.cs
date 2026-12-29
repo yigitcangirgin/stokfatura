@@ -86,7 +86,9 @@ public class InvoicesTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var after = await IssueAsync(sales, customerId, productId, 1m);
 
         Assert.Equal(HttpStatusCode.Conflict, failed.StatusCode);
-        Assert.Contains("requested 50, available 4", await failed.Content.ReadAsStringAsync());
+        var problem = await failed.Content.ReadAsStringAsync();
+        Assert.Contains("requested 50, available 4", problem);
+        Assert.Contains("\"code\":\"insufficient_stock\"", problem);
         Assert.Equal(Sequence(before.Number) + 1, Sequence(after.Number));
         Assert.Equal(3m, await TestData.BalanceAsync(sales, productId));
     }

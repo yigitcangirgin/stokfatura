@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using StokFatura.Api.Data;
 using StokFatura.Api.Features.Users;
@@ -11,6 +12,7 @@ namespace StokFatura.Api.Features.Auth;
 public class AuthController(AppDbContext db, IPasswordHasher<User> hasher, TokenService tokens) : ControllerBase
 {
     [HttpPost("login")]
+    [EnableRateLimiting(nameof(LoginLimit))]
     public async Task<ActionResult<LoginResponse>> Login(LoginRequest request)
     {
         var email = UserEmail.Normalize(request.Email);

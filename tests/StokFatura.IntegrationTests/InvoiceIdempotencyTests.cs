@@ -1,5 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using StokFatura.Api.Data;
 using StokFatura.Api.Features.Invoicing;
 using StokFatura.Api.Features.Users;
 
@@ -79,6 +82,24 @@ public class InvoiceIdempotencyTests(ApiFactory factory) : IClassFixture<ApiFact
         await TestData.AdjustStockAsync(admin, productId, 3m);
 
         Assert.Equal(HttpStatusCode.Created, (await PostAsync(sales, "retry-me", body)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Repeat_while_the_first_request_runs_says_so_in_code()
+    {
+        var (sales, customerId, productId) = await SetupAsync();
+        var body = new { customerId, lines = new[] { new { productId, quantity = 1m } } };
+        (await PostAsync(sales, "running", body)).EnsureSuccessStatusCode();
+        // A key without an invoice is what the second request sees while the first one is running.
+        using var scope = factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().IdempotencyKeys
+            .Where(k => k.Key == "running")
+            .ExecuteUpdateAsync(s => s.SetProperty(k => k.InvoiceId, (int?)null));
+
+        var res = await PostAsync(sales, "running", body);
+
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Contains("\"code\":\"request_in_progress\"", await res.Content.ReadAsStringAsync());
     }
 
     [Fact]

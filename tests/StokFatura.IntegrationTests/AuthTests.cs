@@ -20,6 +20,31 @@ public class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Too_many_logins_from_one_address_are_refused()
+    {
+        async Task<int> LoginFromAsync(string address)
+        {
+            var context = await factory.Server.SendAsync(c =>
+            {
+                c.Connection.RemoteIpAddress = IPAddress.Parse(address);
+                c.Request.Method = "POST";
+                c.Request.Path = "/api/auth/login";
+                c.Request.ContentType = "application/json";
+                c.Request.Body = new MemoryStream("""{"email":"nobody@example.com","password":"guess"}"""u8.ToArray());
+            });
+            return context.Response.StatusCode;
+        }
+
+        for (var i = 0; i < 20; i++)
+        {
+            Assert.Equal(401, await LoginFromAsync("203.0.113.7"));
+        }
+
+        Assert.Equal(429, await LoginFromAsync("203.0.113.7"));
+        Assert.Equal(401, await LoginFromAsync("203.0.113.8"));
+    }
+
+    [Fact]
     public async Task Login_returns_who_signed_in()
     {
         var admin = await factory.AdminClientAsync();

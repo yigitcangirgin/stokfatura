@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using StokFatura.Domain;
@@ -26,11 +27,17 @@ public class ApiExceptionHandler(IProblemDetailsService problems) : IExceptionHa
             return false;
         }
 
+        var problem = new ProblemDetails { Status = status, Title = title };
+        if (exception is ConflictException { Code: { } code })
+        {
+            problem.Extensions["code"] = code;
+        }
+
         context.Response.StatusCode = status;
         return await problems.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = context,
-            ProblemDetails = { Status = status, Title = title }
+            ProblemDetails = problem
         });
     }
 }

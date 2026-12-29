@@ -179,7 +179,8 @@ public class InvoiceService(AppDbContext db, StockService stock, TimeProvider cl
                 throw new UnprocessableException("This Idempotency-Key was already used with a different request body.");
             }
             return existing.InvoiceId
-                ?? throw new ConflictException("A request with this Idempotency-Key is still being processed.");
+                ?? throw new ConflictException(
+                    "A request with this Idempotency-Key is still being processed.", ErrorCodes.RequestInProgress);
         }
     }
 
