@@ -4,21 +4,14 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useOutletContext } from 'react-router'
 import { getAll } from './api/client'
 import { signOut, useSession } from './api/session'
-import type { PurchaseOrder, Role } from './api/types'
-import { ApprovalIcon, InvoiceIcon, OrderIcon, OverviewIcon, StockIcon } from './icons'
-import { LanguageButton, t, useLanguage, type Text } from './language'
+import type { PurchaseOrder } from './api/types'
+import { ApprovalIcon, InvoiceIcon, OrderIcon, OverviewIcon, PersonIcon, StockIcon } from './icons'
+import { LanguageButton, t, useLanguage } from './language'
 import { useLoad, type Load } from './lib/useLoad'
+import { roleName } from './roles'
 import { ThemeButton } from './theme'
 
 const motion = () => import('./motion').then((file) => file.default)
-
-const roleName: Record<Role, Text> = {
-  Admin: ['Yönetici', 'Administrator'],
-  Purchasing: ['Satın almacı', 'Purchaser'],
-  Approver: ['Onaylayan', 'Approver'],
-  Warehouse: ['Depocu', 'Warehouse'],
-  Sales: ['Satışçı', 'Sales'],
-}
 
 /** Orders waiting for approval: the menu counts them and two screens show them. */
 export const usePendingOrders = () => useOutletContext<Load<PurchaseOrder[]>>()
@@ -71,10 +64,10 @@ export function Shell() {
           </Tab>
           <Tab to="/fatura"><InvoiceIcon /><span>{t('Fatura', 'Invoices')}</span></Tab>
         </nav>
-        <div className="who">
-          {user.fullName}
-          <span>{user.roles.map((role) => t(...roleName[role])).join(', ')}</span>
-        </div>
+        <Link className="who" to="/hesap" title={t('Hesabım', 'My account')}>
+          <PersonIcon />
+          <span>{user.fullName}<small>{user.roles.map((role) => t(...roleName[role])).join(', ')}</small></span>
+        </Link>
         <LanguageButton />
         <ThemeButton />
         <button className="link" onClick={signOut}>{t('Çıkış', 'Sign out')}</button>

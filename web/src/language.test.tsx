@@ -21,6 +21,10 @@ const answers = {
   'GET /api/invoices': paged([invoice]),
   'GET /api/invoices/1': invoice,
   'GET /api/products/10': products[2],
+  'GET /api/users': [
+    { id: 2, email: 'hakan@ornek.example', fullName: 'Hakan Öztürk', isActive: true, roles: ['Admin'] },
+    { id: 7, email: 'ayse@ornek.example', fullName: 'Ayşe Yıldız', isActive: false, roles: ['Purchasing', 'Sales'] },
+  ],
   'GET /api/stock/10/movements': paged([movement]),
   'GET /api/reports/sales': { net: 290, vat: 58, invoiceCount: 1, byRate: [{ rate: 20, base: 290, vat: 58 }] },
   'GET /api/reports/sales-by': ({ path }: { path: string }) =>
@@ -47,7 +51,7 @@ function texts() {
 }
 
 /** The same in both languages, or a name that is never translated. */
-const same = ['Restockline', 'TL', 'Net', 'Ayşe Yıldız', 'Hakan Öztürk', 'Emre Çelik', 'Selin Aydın']
+const same = ['Restockline', 'TL', 'kg', 'Net', 'Ayşe Yıldız', 'Hakan Öztürk', 'Emre Çelik', 'Selin Aydın', 'Deniz Arslan']
 
 test.each<[path: string, role: Role | undefined, ready: string]>([
   ['/giris', undefined, 'Giriş yap'],
@@ -65,6 +69,15 @@ test.each<[path: string, role: Role | undefined, ready: string]>([
   ['/siparis/8/duzenle', 'Purchasing', 'Toplam, KDV hariç'],
   ['/siparis/8', 'Purchasing', 'Düzenle'],
   ['/siparis/9', 'Admin', 'Mal kabul'],
+  ['/urun', 'Purchasing', 'Yeni ürün'],
+  ['/urun/10', 'Purchasing', 'Satıştan kaldır'],
+  ['/urun/yeni', 'Sales', 'Ürünleri yalnızca satın almacı ve yönetici değiştirebilir.'],
+  ['/kullanici', 'Admin', 'Yeni kullanıcı'],
+  ['/kullanici', 'Sales', 'Kullanıcıları yalnızca yönetici görebilir.'],
+  ['/kullanici/yeni', 'Admin', 'İlk şifre'],
+  ['/kullanici/7', 'Admin', 'Hesabı aç'],
+  ['/kullanici/2', 'Admin', 'Bu senin hesabın.'],
+  ['/hesap', 'Admin', 'Şifre değiştir'],
   ['/yok', 'Sales', 'Bu sayfa yok'],
 ])('every text on %s follows the language (%s)', async (path, role, ready) => {
   fakeApi(answers)

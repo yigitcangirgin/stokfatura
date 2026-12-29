@@ -79,7 +79,8 @@ test('the table starts with what is closest to its line and sorts by any column'
   const byLine = await screen.findByRole('columnheader', { name: 'Çizgiye göre' })
   expect(byLine).toHaveAttribute('aria-sort', 'ascending')
   expect(names()[0]).toBe('Uyumlu Toner 85A')
-  expect(names().at(-1)).toBe('Ofis Yönetimi Dergisi')
+  // Neither has a line that counts: one has none, the other is off sale.
+  expect(names().slice(-2)).toEqual(['Ofis Yönetimi Dergisi', 'Eski Dosya'])
 
   await user.click(screen.getByRole('button', { name: 'Stokta' }))
   expect(byLine).toHaveAttribute('aria-sort', 'none')

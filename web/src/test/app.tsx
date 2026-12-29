@@ -75,7 +75,7 @@ const quantities: Record<number, number> = { 1: 124, 3: 118, 10: 2, 12: 18, 14: 
 
 export const stock: StockRow[] = products.map((p) => ({
   productId: p.id, sku: p.sku, name: p.name, quantity: quantities[p.id]!,
-  criticalStockLevel: p.criticalStockLevel, isCritical: quantities[p.id]! < p.criticalStockLevel,
+  criticalStockLevel: p.criticalStockLevel, isCritical: quantities[p.id]! < p.criticalStockLevel, isActive: p.isActive,
 }))
 
 export const customers: Party[] = [

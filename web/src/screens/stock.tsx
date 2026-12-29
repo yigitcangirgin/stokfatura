@@ -2,13 +2,14 @@ import * as m from 'motion/react-m'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { get, getAll } from '../api/client'
+import { hasRole, useSession } from '../api/session'
 import type { Paged, Product, StockMovement, StockRow } from '../api/types'
 import { Choice } from '../choice'
 import { LoadStatus } from '../components'
 import { plural, t, useLanguage, type Text } from '../language'
 import { date, money, percent, quantity, rounded, unitName } from '../lib/format'
 import { DAY, daysToLine, stockHistory } from '../lib/history'
-import { barHeight, chartRows, closeness, distance, LINE, matches, movementName } from '../lib/stock'
+import { barHeight, chartRows, closeness, distance, hasLine, LINE, matches, movementName } from '../lib/stock'
 import { useLoad } from '../lib/useLoad'
 import { usePendingOrders } from '../shell'
 import { Table } from '../table'
@@ -20,13 +21,14 @@ const LABEL_ROOM = 0.11
 
 export function Stock() {
   useLanguage()
+  const edits = hasRole(useSession()!, 'Purchasing')
   const stock = useLoad(() => get<StockRow[]>('/api/stock'), 'stock')
   const [search, setSearch] = useState('')
   const [onlyLow, setOnlyLow] = useState(false)
   const [params] = useSearchParams()
   const [picked, setPicked] = useState(Number(params.get('urun')))
 
-  const all = stock.data ?? []
+  const all = (stock.data ?? []).filter((row) => row.isActive || row.quantity !== 0)
   const low = all.filter((row) => row.isCritical).length
   const rows = all.filter((row) => (!onlyLow || row.isCritical) && matches(row, search))
   const inChart = chartRows(rows)
@@ -45,11 +47,14 @@ export function Stock() {
   return (
     <>
       <title>{t('Stok | Restockline', 'Stock | Restockline')}</title>
+      <div className="heading">
       <h1>
         {!stock.data ? t('Stok', 'Stock')
           : low > 0 ? t(`${low} ürün stok çizgisinin altında`, `${plural(low, 'product')} below the stock line`)
           : t('Bütün ürünler çizginin üstünde', 'All products are above the line')}
       </h1>
+      {edits && <Link className="ghost" to="/urun">{t('Ürünleri yönet', 'Manage products')}</Link>}
+      </div>
       {stock.data && all.length > 0 && <p className="subtitle">{t(`${all.length} ürün izleniyor`, `Tracking ${plural(all.length, 'product')}`)}</p>}
       <LoadStatus loads={[stock]} bars={9} />
       {stock.data && (
@@ -141,7 +146,7 @@ function Chart({ rows: all, selected, onPick }: Picking) {
                 <span className="column-bar" style={{ '--share': height }}>
                   <b className={labelInside ? 'inside' : ''}>{view === 'value' ? rounded(amount(row)) : quantity(row.quantity)}</b>
                 </span>
-                {view === 'amount' && row.criticalStockLevel > 0 && <i className="own-line" style={{ '--at': row.criticalStockLevel / largest }} />}
+                {view === 'amount' && hasLine(row) && <i className="own-line" style={{ '--at': row.criticalStockLevel / largest }} />}
               </span>
               <small>{row.name}</small>
             </m.button>
@@ -165,7 +170,7 @@ function AllProducts({ rows, selected, onPick }: Picking) {
             row.criticalStockLevel > 0 ? <><span className="narrow">{t('çizgi ', 'line ')}</span>{quantity(row.criticalStockLevel)}</> : t('çizgi yok', 'no line')
           ) },
           { header: t('Çizgiye göre', 'Against the line'), right: true, sort: closeness, cell: (row) => (
-            <span className={row.isCritical ? 'low-text' : 'mute'}>{row.criticalStockLevel > 0 ? distance(row.quantity, row.criticalStockLevel) : '–'}</span>
+            <span className={row.isCritical ? 'low-text' : 'mute'}>{!row.isActive ? t('satışta değil', 'not on sale') : hasLine(row) ? distance(row.quantity, row.criticalStockLevel) : '–'}</span>
           ) },
         ]} />
     </section>
@@ -185,14 +190,15 @@ function Detail({ row }: { row: StockRow }) {
   const waiting = usePendingOrders().data?.find((order) => order.lines.some((line) => line.productId === row.productId))
   const waitingLine = waiting?.lines.find((line) => line.productId === row.productId)
   const unit = product.data ? unitName(product.data.unit) : ''
-  const left = movements.data && daysToLine(row.quantity, row.criticalStockLevel, movements.data.items)
+  const left = hasLine(row) && movements.data ? daysToLine(row.quantity, row.criticalStockLevel, movements.data.items) : undefined
 
   return (
     <>
       <section className="card pad">
         <h2>{row.name}</h2>
         <p className="amount"><b className="big">{quantity(row.quantity)}</b> {unit}</p>
-        {row.criticalStockLevel > 0 && product.data && (
+        {!row.isActive && <p className="gap">{t('Satışta değil', 'Not on sale')}</p>}
+        {hasLine(row) && product.data && (
           <p className={row.isCritical ? 'gap low-text' : 'gap'}>
             {row.quantity === row.criticalStockLevel ? t('Tam çizgide', 'Exactly on the line') : t(`Çizginin ${distance(row.quantity, row.criticalStockLevel, unit)}`, `${distance(row.quantity, row.criticalStockLevel, unit)} the line`)}
           </p>

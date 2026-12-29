@@ -3,7 +3,7 @@ import type { StockRow } from '../api/types'
 import { barHeight, chartRows, LINE, matches } from './stock'
 
 const row = (productId: number, quantity: number, criticalStockLevel: number): StockRow =>
-  ({ productId, sku: '', name: '', quantity, criticalStockLevel, isCritical: quantity < criticalStockLevel })
+  ({ productId, sku: '', name: '', quantity, criticalStockLevel, isCritical: quantity < criticalStockLevel, isActive: true })
 
 test('a bar ends on the line exactly at the critical level', () => {
   expect(barHeight(40, 40)).toBeCloseTo(LINE)

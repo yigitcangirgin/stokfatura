@@ -9,6 +9,14 @@ export interface Session {
   roles: Role[]
 }
 
+export interface User {
+  id: number
+  email: string
+  fullName: string
+  isActive: boolean
+  roles: Role[]
+}
+
 export interface Paged<T> {
   items: T[]
   page: number
@@ -23,6 +31,7 @@ export interface StockRow {
   quantity: number
   criticalStockLevel: number
   isCritical: boolean
+  isActive: boolean
 }
 
 export interface SalesReport {

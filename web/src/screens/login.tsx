@@ -14,6 +14,7 @@ const demoUsers: { role: Text; does: Text; name: string; email: string }[] = [
   { role: ['Onaylayan', 'Approver'], does: ['Siparişe karar verir', 'Decides on orders'], name: 'Hakan Öztürk', email: 'onay@ornek-toptan.example' },
   { role: ['Depocu', 'Warehouse'], does: ['Gelen malı kaydeder', 'Records deliveries'], name: 'Emre Çelik', email: 'depo@ornek-toptan.example' },
   { role: ['Satışçı', 'Sales'], does: ['Fatura keser', 'Issues invoices'], name: 'Selin Aydın', email: 'satis@ornek-toptan.example' },
+  { role: ['Yönetici', 'Administrator'], does: ['Kullanıcıları ve ürünleri yönetir', 'Manages users and products'], name: 'Deniz Arslan', email: 'yonetici@ornek-toptan.example' },
 ]
 const demoPassword = 'Demo-Passw0rd!'
 

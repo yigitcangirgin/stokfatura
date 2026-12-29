@@ -37,6 +37,8 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
 }
 
 async function json<T>(response: Response): Promise<T> {
+  // Some changes have nothing to answer.
+  if (response.status === 204) return undefined as T
   try {
     return (await response.json()) as T
   } catch {

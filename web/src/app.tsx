@@ -5,6 +5,7 @@ import { Loading } from './components'
 import { Crash } from './crash'
 import { homeFor } from './home'
 import { t, useLanguage } from './language'
+import { Account } from './screens/account'
 import { Approvals } from './screens/approvals'
 import { InvoiceDetail } from './screens/invoice-detail'
 import { Invoices } from './screens/invoices'
@@ -13,7 +14,9 @@ import { NewInvoice } from './screens/new-invoice'
 import { OrderDetail } from './screens/order-detail'
 import { OrderForm } from './screens/order-form'
 import { Orders } from './screens/orders'
+import { ProductEditor, Products } from './screens/products'
 import { Stock } from './screens/stock'
+import { UserEditor, Users } from './screens/users'
 import { Shell } from './shell'
 
 /** Brings the chart code with it, which daily work on the other screens does not need. */
@@ -57,6 +60,13 @@ export const routes: RouteObject[] = [
           { path: '/fatura', element: <Invoices /> },
           { path: '/fatura/yeni', element: <NewInvoice /> },
           { path: '/fatura/:id', element: <InvoiceDetail /> },
+          { path: '/urun', element: <Products /> },
+          { path: '/urun/yeni', element: <ProductEditor key="new" /> },
+          { path: '/urun/:id', element: <ProductEditor key="edit" /> },
+          { path: '/kullanici', element: <Users /> },
+          { path: '/kullanici/yeni', element: <UserEditor key="new" /> },
+          { path: '/kullanici/:id', element: <UserEditor key="edit" /> },
+          { path: '/hesap', element: <Account /> },
           { path: '*', element: <NotFound /> },
         ],
       },
