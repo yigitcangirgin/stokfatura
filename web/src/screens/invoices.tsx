@@ -10,7 +10,12 @@ import { Table } from '../table'
 
 const PAGE_SIZE = 20
 
-export const statusName: Record<Invoice['status'], string> = { Issued: 'Kesildi', Cancelled: 'İptal' }
+const statusName: Record<Invoice['status'], string> = { Issued: 'Kesildi', Cancelled: 'İptal' }
+
+/** Nearly every invoice is "Kesildi", so only the exception is drawn to stand out. */
+export const Status = ({ of }: { of: Invoice }) => (
+  <span className={of.status === 'Cancelled' ? 'chip' : 'mute'}>{statusName[of.status]}</span>
+)
 
 export function Invoices() {
   const user = useSession()!
@@ -23,27 +28,32 @@ export function Invoices() {
     <>
       <title>Faturalar | Restockline</title>
       <div className="heading">
-        <h1>Faturalar</h1>
+        <div>
+          <h1>Faturalar</h1>
+          {invoices.data && (
+            <p className="subtitle">{invoices.data.totalCount} fatura{search && ' bulundu'}</p>
+          )}
+        </div>
         {hasRole(user, 'Sales') && <Link className="primary" to="/fatura/yeni">Yeni fatura</Link>}
       </div>
       <div className="bar">
         <input type="search" aria-label="Fatura numarası ara" placeholder="Fatura numarası ara" maxLength={100}
           value={search} onChange={(e) => setQuery({ search: e.target.value, page: 1 })} />
       </div>
-      <LoadStatus loads={[invoices]} />
+      <LoadStatus loads={[invoices]} bars={14} />
       {invoices.data && (
         <section className="card pad">
           {invoices.data.items.length === 0 ? (
             <p className="empty">{search ? 'Bu numarayla fatura bulunamadı.' : 'Henüz fatura kesilmemiş.'}</p>
           ) : (
-            <Table rows={invoices.data.items} id={(invoice) => invoice.id}
+            <Table className="invoice-list" rows={invoices.data.items} id={(invoice) => invoice.id}
               rowClass={(invoice) => (invoice.status === 'Cancelled' ? 'cancelled' : '')}
               columns={[
                 { header: 'Numara', heading: true, cell: (invoice) => <Link to={`/fatura/${invoice.id}`}>{invoice.number}</Link> },
                 { header: 'Müşteri', cell: (invoice) => invoice.customerTitle },
                 { header: 'Tarih', cell: (invoice) => <span className="nowrap">{date(invoice.issuedAt)}</span> },
-                { header: 'Durum', cell: (invoice) => <span className="chip">{statusName[invoice.status]}</span> },
-                { header: 'Toplam (TL)', right: true, cell: (invoice) => <b>{money(invoice.grandTotal)}</b> },
+                { header: 'Durum', cell: (invoice) => <Status of={invoice} /> },
+                { header: 'Toplam (TL)', right: true, cell: (invoice) => <b>{money(invoice.grandTotal)}<span className="narrow"> TL</span></b> },
               ]} />
           )}
           {pages > 1 && (

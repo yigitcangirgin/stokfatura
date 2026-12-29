@@ -175,3 +175,36 @@ test('a missing invoice says so', async () => {
   open('/fatura/99', 'Sales')
   expect(await screen.findByRole('alert')).toHaveTextContent('Aradığın kayıt bulunamadı.')
 })
+
+test('a whole line can be entered from the keyboard', async () => {
+  const { user } = await openForm(invoice)
+  const search = screen.getByLabelText('Ürün ekle')
+  expect(screen.getByLabelText('A4 Fotokopi Kağıdı miktarı')).toHaveFocus()
+
+  await user.keyboard('20{Enter}')
+  expect(screen.getByLabelText('A4 Fotokopi Kağıdı miktarı')).toHaveValue('20')
+  expect(search).toHaveFocus()
+
+  await user.keyboard('k{ArrowDown}{ArrowDown}')
+  expect(screen.getByRole('button', { name: /Tükenmez Kalem/ })).toHaveFocus()
+  await user.keyboard('{ArrowUp}{ArrowUp}')
+  expect(search).toHaveFocus()
+  await user.keyboard('{Escape}')
+  expect(search).toHaveValue('')
+  expect(screen.queryByRole('button', { name: /Tükenmez Kalem/ })).toBeNull()
+
+  await user.keyboard('kitap{Enter}3')
+  expect(screen.getByLabelText('Kitap: Uygulamalı Ön Muhasebe miktarı')).toHaveValue('3')
+})
+
+test('a chosen customer shows who will be invoiced', async () => {
+  await openForm(invoice)
+  expect(screen.getByText('Vergi no 8462153905, Manisa')).toBeInTheDocument()
+})
+
+test('a cancelled invoice says so on top', async () => {
+  fakeApi({ 'GET /api/invoices/26': { ...invoice, status: 'Cancelled', cancelledAt: '2026-12-30T10:00:00+03:00' } })
+  open('/fatura/26', 'Sales')
+  expect(await screen.findByText('Bu fatura iptal edildi.')).toBeInTheDocument()
+  expect(screen.getByText(/İptal tarihi: 30 Aralık 2026/)).toBeInTheDocument()
+})
