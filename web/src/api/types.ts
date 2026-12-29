@@ -78,6 +78,7 @@ export interface Invoice {
   customerTitle: string
   issuedAt: string
   status: 'Issued' | 'Cancelled'
+  cancelledAt?: string | null
   netTotal: number
   vatTotal: number
   grandTotal: number

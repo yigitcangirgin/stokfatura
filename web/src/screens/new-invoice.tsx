@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { get, getAll } from '../api/client'
 import { hasRole, useSession } from '../api/session'
 import type { Customer, Product, StockRow } from '../api/types'
-import { LoadStatus } from '../components'
+import { LoadStatus, Problem } from '../components'
 import { money, quantity, unitName } from '../lib/format'
 import { lineAmounts, parseDecimal, totals } from '../lib/invoice'
 import { describe } from '../lib/messages'
@@ -41,6 +41,10 @@ function Form() {
   const [lines, setLines] = useState<Line[]>([])
   const [search, setSearch] = useState('')
   const searchField = useRef<HTMLInputElement>(null)
+  const picker = useRef<HTMLDivElement>(null)
+  const form = useRef<HTMLFieldSetElement>(null)
+  /** The line whose quantity gets the focus once it is on the screen. A new object also refocuses the same line. */
+  const [added, setAdded] = useState<{ productId: number }>()
   const [error, setError] = useState('')
 
   const { phase, issue, retry, blocker } = useIssueInvoice(
@@ -53,19 +57,27 @@ function Form() {
     },
   )
   const locked = phase !== 'editing'
+
+  // Right after a product comes how many of it. Enter there goes back to the search.
+  useEffect(() => {
+    if (added) form.current?.querySelector<HTMLInputElement>(`#quantity-${added.productId}`)?.focus()
+  }, [added])
+
+  const stockOf = (product: Product) => stock.data?.find((row) => row.productId === product.id)?.quantity ?? 0
   const rows = lines.map((line) => {
     const amount = parseDecimal(line.quantity, 3)
     const discount = parseDecimal(line.discount || '0', 2)
-    const inStock = stock.data?.find((row) => row.productId === line.product.id)?.quantity ?? 0
+    const inStock = stockOf(line.product)
+    const short = amount !== null && amount > inStock
     const problem =
       amount === null || amount === 0 ? 'Miktarı 0’dan büyük yaz. Ondalık için virgül kullan.'
       : discount === null || discount > 100 ? 'İndirimi 0 ile 100 arasında yaz. Ondalık için virgül kullan.'
-      : amount > inStock ? `Stok yetmiyor: ${quantity(inStock)} ${unitName[line.product.unit]} var.`
+      : short ? `Stok yetmiyor: ${quantity(inStock)} ${unitName[line.product.unit]} var.`
       : null
     const { salesPrice, vatRate } = line.product
     const amounts = amount === null || discount === null || discount > 100
       ? null : lineAmounts(amount, salesPrice, discount, vatRate)
-    return { line, amount, discount, inStock, problem, amounts }
+    return { line, amount, discount, inStock, short, problem, amounts }
   })
   const sum = totals(rows.flatMap(({ line, amounts }) => (amounts ? [{ vatRate: line.product.vatRate, amounts }] : [])))
   const missing =
@@ -84,8 +96,7 @@ function Form() {
 
   const add = (product: Product) => {
     setSearch('')
-    // The pressed result disappears; keep the focus where the next product is typed.
-    searchField.current?.focus()
+    setAdded({ productId: product.id })
     const existing = lines.find((line) => line.product.id === product.id)
     if (!existing) {
       setLines([...lines, { product, quantity: '1', discount: '0' }])
@@ -107,6 +118,23 @@ function Form() {
     })
   }
 
+  /** Arrow keys walk from the search field through the results and back, Escape closes them. */
+  const walk = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      setSearch('')
+      searchField.current?.focus()
+    }
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+    if (step === 0) return
+    event.preventDefault()
+    const stops = [...picker.current!.querySelectorAll<HTMLElement>('input, .results button')]
+    stops[stops.indexOf(document.activeElement as HTMLElement) + step]?.focus()
+  }
+  const toSearch = (event: KeyboardEvent) => {
+    if (event.key === 'Enter') searchField.current?.focus()
+  }
+
+  const customer = customers.data?.find(({ id }) => String(id) === customerId)
   const found = search.trim()
     ? (products.data ?? []).filter((product) => product.isActive && matches(product, search)).slice(0, 8)
     : []
@@ -116,11 +144,11 @@ function Form() {
       <title>Yeni fatura | Restockline</title>
       <p><Link className="back" to="/fatura">Faturalar</Link></p>
       <h1>Yeni fatura</h1>
-      <LoadStatus loads={[customers, products, stock]} />
+      <LoadStatus loads={[customers, products, stock]} bars={7} />
       {customers.data && products.data && stock.data && (
         <div className="invoice entry">
           <section className="card pad">
-            <fieldset disabled={locked}>
+            <fieldset disabled={locked} ref={form}>
               <label className="field">
                 Müşteri
                 <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
@@ -130,32 +158,38 @@ function Form() {
                   ))}
                 </select>
               </label>
-              <label className="field">
-                Ürün ekle
-                <input ref={searchField} type="search" placeholder="Ürün ya da kod ara" value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) add(found[0]) }} />
-              </label>
-              {search.trim() && (
-                <ul className="results">
-                  {found.map((product) => (
-                    <li key={product.id}>
-                      <button onClick={() => add(product)}>
-                        {product.name}<span>{product.sku}, {money(product.salesPrice)} TL</span>
-                      </button>
-                    </li>
-                  ))}
-                  {found.length === 0 && <li className="empty">Satışta böyle bir ürün yok.</li>}
-                </ul>
-              )}
+              {customer && <p className="customer">Vergi no {customer.taxNumber}, {customer.address}</p>}
+              <div className="picker" ref={picker} onKeyDown={walk}>
+                <label className="field">
+                  Ürün ekle
+                  <input ref={searchField} type="search" placeholder="Ürün ya da kod ara" value={search}
+                    autoComplete="off" aria-describedby="picker-hint"
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) { e.preventDefault(); add(found[0]) } }} />
+                </label>
+                <p className="hidden" id="picker-hint">Enter ilk sonucu ekler, ok tuşları sonuçlarda gezer.</p>
+                {search.trim() && (
+                  <ul className="results">
+                    {found.map((product) => (
+                      <li key={product.id}>
+                        <button onClick={() => add(product)}>
+                          {product.name}
+                          <span>{product.sku}, {money(product.salesPrice)} TL, stokta {quantity(stockOf(product))} {unitName[product.unit]}</span>
+                        </button>
+                      </li>
+                    ))}
+                    {found.length === 0 && <li className="empty">Satışta böyle bir ürün yok.</li>}
+                  </ul>
+                )}
+              </div>
               {rows.length === 0 ? <p className="empty">Faturaya eklemek için ürün ara.</p> : (
                 <Table rows={rows} id={({ line }) => line.product.id} columns={[
                   {
                     header: 'Ürün', heading: true,
-                    cell: ({ line: { product }, amount, inStock, problem }) => (
+                    cell: ({ line: { product }, amount, inStock, short, problem }) => (
                       <>
                         {product.name}
-                        <small className={problem ? 'problem' : ''} id={`hint-${product.id}`}>
+                        <small className={short ? 'problem low-text' : problem ? 'problem' : ''} id={`hint-${product.id}`}>
                           {problem ?? `Kesince stokta ${quantity(inStock - amount!)} kalır`}
                         </small>
                       </>
@@ -163,19 +197,22 @@ function Form() {
                   },
                   {
                     header: 'Miktar',
-                    cell: ({ line: { product, quantity: text }, problem }) => (
-                      <input className="number" inputMode="decimal" value={text}
+                    cell: ({ line: { product, quantity: text }, short, amount }) => (
+                      <input className={short ? 'number short' : 'number'} inputMode="decimal" value={text} id={`quantity-${product.id}`}
                         aria-label={`${product.name} miktarı`} aria-describedby={`hint-${product.id}`}
-                        aria-invalid={problem !== null}
+                        aria-invalid={short || !amount} enterKeyHint="next" onKeyDown={toSearch}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => change(product.id, { quantity: e.target.value })} />
                     ),
                   },
                   { header: 'Fiyat', right: true, cell: ({ line }) => money(line.product.salesPrice) },
                   {
                     header: 'İndirim %',
-                    cell: ({ line: { product, discount: text } }) => (
+                    cell: ({ line: { product, discount: text }, discount }) => (
                       <input className="number" inputMode="decimal" value={text}
                         aria-label={`${product.name} indirimi`} aria-describedby={`hint-${product.id}`}
+                        aria-invalid={discount === null || discount > 100} enterKeyHint="next" onKeyDown={toSearch}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => change(product.id, { discount: e.target.value })} />
                     ),
                   },
@@ -192,10 +229,11 @@ function Form() {
             </fieldset>
           </section>
           <aside className="card pad">
+            <h2>Özet</h2>
             <Summary net={sum.net / 100} grand={sum.grand / 100}
               rates={sum.rates.map((r) => ({ rate: r.rate, net: r.net / 100, vat: r.vat / 100 }))} />
             <div className="actions" aria-live="polite">
-              {error && <p className="note" role="alert">{error}</p>}
+              {error && <Problem>{error}</Problem>}
               {phase === 'unknown' ? (
                 <>
                   <p className="info">

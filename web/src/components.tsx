@@ -1,29 +1,37 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ApiError, download } from './api/client'
-import { CheckIcon } from './icons'
+import { AlertIcon, CheckIcon } from './icons'
 import { describe } from './lib/messages'
 import type { Load } from './lib/useLoad'
 
-/** Shows the loading or error state of the given loads; renders nothing once all have data. */
-export function LoadStatus({ loads }: { loads: Load<unknown>[] }) {
+/** Something went wrong and the user has to know now. */
+export const Problem = ({ children }: { children: ReactNode }) => (
+  <div className="note" role="alert"><AlertIcon /><div>{children}</div></div>
+)
+
+/**
+ * Shows the loading or error state of the given loads; renders nothing once all have data.
+ * `bars` is about as many text lines as the content will have, so the page does not jump when it arrives.
+ */
+export function LoadStatus({ loads, bars = 3 }: { loads: Load<unknown>[]; bars?: number }) {
   const failed = loads.filter((load) => load.error)
   if (failed.length > 0) {
     const missing = failed[0]!.error instanceof ApiError && failed[0]!.error.status === 404
     return (
-      <div className="note" role="alert">
+      <Problem>
         <p>{describe(failed[0]!.error)}</p>
         {!missing && (
           <button className="link" onClick={() => failed.forEach((load) => load.reload())}>
             Yeniden dene
           </button>
         )}
-      </div>
+      </Problem>
     )
   }
   return loads.some((load) => load.data === undefined) ? (
     <div className="card pad skeleton" role="status">
       <span className="hidden">Yükleniyor…</span>
-      <i /><i /><i />
+      {Array.from({ length: bars }, (_, i) => <i key={i} />)}
     </div>
   ) : null
 }
@@ -49,7 +57,7 @@ export function PdfButton({ id, number }: { id: number; number: string }) {
       <button className="primary" disabled={state.busy} onClick={save}>
         {state.busy ? 'Hazırlanıyor…' : 'PDF indir'}
       </button>
-      {state.error !== undefined && <p className="note" role="alert">{describe(state.error)}</p>}
+      {state.error !== undefined && <Problem>{describe(state.error)}</Problem>}
     </>
   )
 }

@@ -1,16 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { get } from '../api/client'
 import type { Paged, Product, StockMovement, StockRow } from '../api/types'
 import { LoadStatus } from '../components'
 import { date, money, quantity, unitName } from '../lib/format'
-import { barHeight, chartRows, LINE, matches } from '../lib/stock'
+import { barHeight, chartRows, closeness, distance, LINE, matches } from '../lib/stock'
 import { useLoad } from '../lib/useLoad'
 import { usePendingOrders } from '../shell'
 import { Table } from '../table'
 
-const CHART_HEIGHT = 196
-const LABEL_HEIGHT = 21
+/** A shorter bar has no room for its number inside. */
+const LABEL_ROOM = 0.11
 
 export function Stock() {
   const stock = useLoad(() => get<StockRow[]>('/api/stock'), 'stock')
@@ -23,6 +23,16 @@ export function Stock() {
   const rows = all.filter((row) => (!onlyLow || row.isCritical) && matches(row, search))
   const inChart = chartRows(rows)
   const selected = rows.find((row) => row.productId === picked) ?? inChart[0] ?? rows[0]
+  const detail = useRef<HTMLDivElement>(null)
+
+  /** Next to a wide table the detail is in sight. On a phone it is a screen away, so picking goes there. */
+  const pickInTable = (productId: number) => {
+    setPicked(productId)
+    const box = detail.current!.getBoundingClientRect()
+    if (box.top >= 0 && box.top < window.innerHeight) return
+    detail.current!.scrollIntoView({ block: 'start' })
+    detail.current!.focus({ preventScroll: true })
+  }
 
   return (
     <>
@@ -32,7 +42,8 @@ export function Stock() {
           : low > 0 ? `${low} ürün stok çizgisinin altında`
           : 'Bütün ürünler çizginin üstünde'}
       </h1>
-      <LoadStatus loads={[stock]} />
+      {stock.data && all.length > 0 && <p className="subtitle">{all.length} ürün izleniyor</p>}
+      <LoadStatus loads={[stock]} bars={9} />
       {stock.data && (
         <>
           <div className="bar">
@@ -45,8 +56,14 @@ export function Stock() {
           </div>
           {rows.length === 0 && <p className="empty">Bu aramaya uyan ürün yok.</p>}
           {inChart.length > 0 && <Chart rows={inChart} selected={selected?.productId} onPick={setPicked} />}
-          {selected && <Detail key={selected.productId} row={selected} />}
-          {rows.length > 0 && <AllProducts rows={rows} selected={selected?.productId} onPick={setPicked} />}
+          {selected && (
+            <div className="products">
+              <div className="detail" ref={detail} tabIndex={-1} role="group" aria-label={selected.name}>
+                <Detail key={selected.productId} row={selected} />
+              </div>
+              <AllProducts rows={rows} selected={selected.productId} onPick={pickInTable} />
+            </div>
+          )}
         </>
       )}
     </>
@@ -70,19 +87,22 @@ function Chart({ rows, selected, onPick }: Picking) {
 
   return (
     <section className={rises ? 'card levels rises' : 'card levels'} aria-label="Çizgisine en yakın ürünler">
-      <p className="key">Stok çizgisi: ürünün kritik seviyesi</p>
-      <p className="mute">Çizginin üstünde ölçek sıkıştırılmıştır; gerçek miktar çubuğun üstünde yazar.</p>
+      <div className="levels-head">
+        <h2>Çizgisine en yakın ürünler</h2>
+        <p className="key">Stok çizgisi: ürünün kritik seviyesi</p>
+      </div>
+      <p className="mute">Çizginin üstünde ölçek sıkıştırılmıştır. Sayılar gerçek stok miktarıdır.</p>
       <div className="plot" style={{ '--columns': rows.length, '--line-at': LINE }}>
         <div className="line" />
         {rows.map((row, i) => {
-          const height = barHeight(row.quantity, row.criticalStockLevel) * CHART_HEIGHT
-          const labelInside = row.isCritical && height >= LABEL_HEIGHT
+          const share = barHeight(row.quantity, row.criticalStockLevel)
+          const labelInside = row.isCritical && share >= LABEL_ROOM
           return (
             <button key={row.productId} className={row.isCritical ? 'column low' : 'column'} style={{ '--i': i }}
               aria-pressed={row.productId === selected} onClick={() => onPick(row.productId)}
               aria-label={`${row.name}: stok ${quantity(row.quantity)}, çizgi ${quantity(row.criticalStockLevel)}${row.isCritical ? ', çizginin altında' : ''}`}>
               <span className="column-area">
-                <span className="column-bar" style={{ height }}>
+                <span className="column-bar" style={{ '--share': share }}>
                   <b className={labelInside ? 'inside' : ''}>{quantity(row.quantity)}</b>
                 </span>
               </span>
@@ -99,13 +119,17 @@ function AllProducts({ rows, selected, onPick }: Picking) {
   return (
     <section className="card pad">
       <h2>Bütün ürünler</h2>
-      <Table rows={rows} id={(row) => row.productId} rowClass={(row) => (row.productId === selected ? 'selected' : '')}
+      <Table label="Bütün ürünler" className="stock-list" rows={rows} id={(row) => row.productId} sortedBy="Çizgiye göre" rowClass={(row) => (row.productId === selected ? 'selected' : '')}
         columns={[
-          { header: 'Kod', cell: (row) => row.sku },
-          { header: 'Ürün', heading: true, cell: (row) => <button className="link" onClick={() => onPick(row.productId)}>{row.name}</button> },
-          { header: 'Stokta', right: true, cell: (row) => <b>{quantity(row.quantity)}</b> },
-          { header: 'Çizgi', right: true, cell: (row) => (row.criticalStockLevel > 0 ? quantity(row.criticalStockLevel) : 'çizgi yok') },
-          { header: 'Durum', cell: (row) => row.isCritical && <b className="low-text">Çizginin altında</b> },
+          { header: 'Kod', sort: (row) => row.sku, cell: (row) => row.sku },
+          { header: 'Ürün', heading: true, sort: (row) => row.name, cell: (row) => <button className="link" aria-pressed={row.productId === selected} onClick={() => onPick(row.productId)}>{row.name}</button> },
+          { header: 'Stokta', right: true, sort: (row) => row.quantity, cell: (row) => <b>{quantity(row.quantity)}</b> },
+          { header: 'Çizgi', right: true, sort: (row) => row.criticalStockLevel, cell: (row) => (
+            row.criticalStockLevel > 0 ? <><span className="narrow">çizgi </span>{quantity(row.criticalStockLevel)}</> : 'çizgi yok'
+          ) },
+          { header: 'Çizgiye göre', right: true, sort: closeness, cell: (row) => (
+            <span className={row.isCritical ? 'low-text' : 'mute'}>{row.criticalStockLevel > 0 ? distance(row.quantity, row.criticalStockLevel) : '–'}</span>
+          ) },
         ]} />
     </section>
   )
@@ -124,11 +148,6 @@ function source(movement: StockMovement) {
   return movement.reason
 }
 
-function distance({ quantity: inStock, criticalStockLevel: line }: StockRow, unit: string) {
-  if (inStock === line) return 'Tam çizgide'
-  return `Çizginin ${quantity(Math.abs(inStock - line))} ${unit} ${inStock < line ? 'altında' : 'üstünde'}`
-}
-
 function Detail({ row }: { row: StockRow }) {
   const product = useLoad(() => get<Product>(`/api/products/${row.productId}`), 'product')
   const movements = useLoad(
@@ -138,15 +157,17 @@ function Detail({ row }: { row: StockRow }) {
   const unit = product.data ? unitName[product.data.unit] : ''
 
   return (
-    <div className="split">
+    <>
       <section className="card pad">
         <h2>{row.name}</h2>
+        <p className="amount"><b className="big">{quantity(row.quantity)}</b> {unit}</p>
         {row.criticalStockLevel > 0 && product.data && (
-          <p className={row.isCritical ? 'gap low-text' : 'gap'}>{distance(row, unit)}</p>
+          <p className={row.isCritical ? 'gap low-text' : 'gap'}>
+            {row.quantity === row.criticalStockLevel ? 'Tam çizgide' : `Çizginin ${distance(row.quantity, row.criticalStockLevel, unit)}`}
+          </p>
         )}
         <dl>
           <dt>Kod</dt><dd>{row.sku}</dd>
-          <dt>Stokta</dt><dd>{quantity(row.quantity)} {unit}</dd>
           <dt>Stok çizgisi</dt>
           <dd>{row.criticalStockLevel > 0 ? `${quantity(row.criticalStockLevel)} ${unit}` : 'çizgi yok'}</dd>
           {product.data && (
@@ -155,7 +176,7 @@ function Detail({ row }: { row: StockRow }) {
         </dl>
         <LoadStatus loads={[product]} />
         {waiting && waitingLine && (
-          <p className={row.isCritical ? 'note' : 'done'}>
+          <p className={row.isCritical ? 'warn' : 'info'}>
             {quantity(waitingLine.quantity)} {unitName[waitingLine.unit]} sipariş onay bekliyor.{' '}
             <Link to={`/onay?siparis=${waiting.id}`}>Siparişi aç</Link>
           </p>
@@ -163,11 +184,11 @@ function Detail({ row }: { row: StockRow }) {
       </section>
       <section className="card pad">
         <h2>Son hareketler</h2>
-        <LoadStatus loads={[movements]} />
+        <LoadStatus loads={[movements]} bars={6} />
         {movements.data?.items.length === 0 && <p className="empty">Bu üründe henüz hareket yok.</p>}
         {movements.data && movements.data.items.length > 0 && (
           <div className="movements" tabIndex={0} role="region" aria-label="Son 20 hareket">
-            <Table rows={movements.data.items} id={(movement) => movement.id} columns={[
+            <Table className="movement-list" rows={movements.data.items} id={(movement) => movement.id} columns={[
               { header: 'Tarih', cell: (movement) => <span className="nowrap">{date(movement.createdAt)}</span> },
               { header: 'Hareket', heading: true, cell: (movement) => movementName[movement.type] },
               { header: 'Kaynak', cell: source },
@@ -176,6 +197,6 @@ function Detail({ row }: { row: StockRow }) {
           </div>
         )}
       </section>
-    </div>
+    </>
   )
 }

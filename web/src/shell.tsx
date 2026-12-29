@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { NavLink, Outlet, ScrollRestoration, useLocation, useOutletContext } from 'react-router'
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useOutletContext } from 'react-router'
 import { getAll } from './api/client'
 import { signOut, useSession } from './api/session'
 import type { PurchaseOrder, Role } from './api/types'
@@ -38,7 +38,7 @@ export function Shell() {
     <>
       <a className="skip" href="#icerik" onClick={(e) => { e.preventDefault(); main.current?.focus() }}>İçeriğe geç</a>
       <header>
-        <span className="logo">Restockline</span>
+        <Link className="logo" to="/"><span>Restockline</span></Link>
         <nav aria-label="Ekranlar">
           <NavLink to="/stok"><StockIcon />Stok</NavLink>
           <NavLink to="/onay">
