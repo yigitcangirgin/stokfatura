@@ -1,5 +1,6 @@
 import { Link, Navigate, Outlet, type RouteObject } from 'react-router'
 import { useSession } from './api/session'
+import { Crash } from './crash'
 import { homeFor } from './home'
 import { Approvals } from './screens/approvals'
 import { InvoiceDetail } from './screens/invoice-detail'
@@ -27,8 +28,9 @@ function NotFound() {
 }
 
 export const routes: RouteObject[] = [
-  { path: '/giris', element: <Login /> },
+  { path: '/giris', element: <Login />, errorElement: <Crash /> },
   {
+    errorElement: <Crash />,
     element: <SignedIn />,
     children: [
       { path: '/', element: <Home /> },

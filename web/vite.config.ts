@@ -9,5 +9,6 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     unstubGlobals: true,
     unstubEnvs: true,
+    restoreMocks: true,
   },
 })

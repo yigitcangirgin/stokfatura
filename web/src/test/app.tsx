@@ -17,7 +17,7 @@ export interface Call {
 /** What the fake API answers: a value for 200, a Response for anything else, or an Error for no answer. */
 type Answer = unknown | ((call: Call) => unknown)
 
-export const problem = (status: number, title = '') => Response.json({ title }, { status })
+export const problem = (status: number, title = '', code?: string) => Response.json({ title, code }, { status })
 export const paged = <T,>(items: T[]) => ({ items, page: 1, pageSize: 100, totalCount: items.length })
 
 /** Keys look like "GET /api/stock"; the query string is left out. */

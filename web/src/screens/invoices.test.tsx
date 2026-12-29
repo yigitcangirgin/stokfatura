@@ -74,7 +74,7 @@ test.each([
 test.each<[string, () => unknown]>([
   ['no answer', () => new TypeError('network')],
   ['a server error', () => problem(500)],
-  ['still being processed', () => problem(409, 'A request with this Idempotency-Key is still being processed.')],
+  ['still being processed', () => problem(409, 'A request with this Idempotency-Key is still being processed.', 'request_in_progress')],
 ])('after %s the form locks and repeats the same request', async (_, failure) => {
   let tries = 0
   const { user, posts } = await openForm(() => (++tries === 1 ? failure() : invoice))
@@ -124,7 +124,7 @@ test('a refusal for stock refreshes the numbers and the next try is a new reques
     () => {
       if (++tries > 1) return invoice
       left = 3
-      return problem(409, 'Insufficient stock for KAG-A4-500: requested 20, available 3.')
+      return problem(409, 'Insufficient stock for KAG-A4-500: requested 20, available 3.', 'insufficient_stock')
     },
     { 'GET /api/stock': () => [{ ...stock[0]!, quantity: left }] },
   )

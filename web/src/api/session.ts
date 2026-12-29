@@ -8,8 +8,11 @@ let expired = false
 const listeners = new Set<() => void>()
 
 function read(): Session | null {
-  const stored = sessionStorage.getItem(KEY)
-  return stored ? (JSON.parse(stored) as Session) : null
+  try {
+    return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Session | null
+  } catch {
+    return null
+  }
 }
 
 function set(next: Session | null, hasExpired: boolean) {

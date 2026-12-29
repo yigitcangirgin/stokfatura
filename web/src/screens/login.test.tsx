@@ -31,6 +31,23 @@ test('a wrong password is explained and leaves the form usable', async () => {
   expect(screen.getByRole('button', { name: 'Giriş yap' })).toBeEnabled()
 })
 
+test('too many attempts say how long to wait', async () => {
+  fakeApi({ 'POST /api/auth/login': () => problem(429) })
+  const { user } = open('/giris')
+  await user.type(screen.getByLabelText('E-posta'), 'a@b.example')
+  await user.type(screen.getByLabelText('Şifre'), 'wrong')
+  await user.click(screen.getByRole('button', { name: 'Giriş yap' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Bir dakika bekleyip yeniden dene.')
+})
+
+test('a screen that fails to draw offers a reload', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  fakeApi({ 'GET /api/stock': [null] })
+  open('/stok', 'Warehouse')
+  expect(await screen.findByRole('heading', { name: 'Bu ekran açılamadı' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Sayfayı yenile' })).toBeInTheDocument()
+})
+
 test('an expired session goes back to sign-in and says why', async () => {
   fakeApi({ 'GET /api/stock': () => problem(401) })
   const app = open('/stok', 'Warehouse')

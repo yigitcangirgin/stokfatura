@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useBlocker, useNavigate } from 'react-router'
-import { ApiError, get, getAll, post } from '../api/client'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { get, getAll } from '../api/client'
 import { hasRole, useSession } from '../api/session'
-import type { Customer, Invoice, Product, StockRow } from '../api/types'
+import type { Customer, Product, StockRow } from '../api/types'
 import { LoadStatus } from '../components'
 import { money, quantity, unitName } from '../lib/format'
 import { lineAmounts, parseDecimal, totals } from '../lib/invoice'
 import { describe } from '../lib/messages'
 import { matches } from '../lib/stock'
+import { useIssueInvoice } from '../lib/useIssueInvoice'
 import { useLoad } from '../lib/useLoad'
 import { Summary } from './invoice-detail'
 
@@ -16,16 +17,6 @@ interface Line {
   quantity: string
   discount: string
 }
-
-/** The exact request, kept so that a retry repeats it with the same key. */
-interface Attempt {
-  key: string
-  body: unknown
-}
-
-/** randomUUID() is missing when the page is opened over plain http from another machine. */
-const newKey = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 export function NewInvoice() {
   if (!hasRole(useSession()!, 'Sales')) {
@@ -49,20 +40,16 @@ function Form() {
   const [lines, setLines] = useState<Line[]>([])
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
-  const [phase, setPhase] = useState<'editing' | 'sending' | 'unknown'>('editing')
 
-  // Set while an invoice may exist that this screen has not seen yet.
-  const attempt = useRef<Attempt | null>(null)
-  const sending = useRef(false)
-  const blocker = useBlocker(() => attempt.current !== null)
-  useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => {
-      if (attempt.current) event.preventDefault()
-    }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [])
-
+  const { phase, issue, retry, blocker } = useIssueInvoice(
+    (invoice) => void navigate(`/fatura/${invoice.id}`, { state: 'issued', replace: true }),
+    (refusal) => {
+      stock.reload()
+      setError(refusal.code === 'insufficient_stock' ? 'Stok yetmedi, fatura kesilmedi. Stok adetleri yenilendi.'
+        : refusal.status === 409 ? 'Fatura kesilmedi. Müşteri ya da ürünlerden biri artık pasif olabilir.'
+        : describe(refusal))
+    },
+  )
   const locked = phase !== 'editing'
   const rows = lines.map((line) => {
     const amount = parseDecimal(line.quantity, 3)
@@ -98,42 +85,14 @@ function Form() {
     }
   }
 
-  const submit = async () => {
-    if (sending.current) return
-    sending.current = true
-    attempt.current ??= {
-      key: newKey(),
-      body: {
-        customerId: Number(customerId),
-        lines: rows.map(({ line, amount, discount }) => ({
-          productId: line.product.id, quantity: amount, discountPercent: discount,
-        })),
-      },
-    }
-    setPhase('sending')
+  const submit = () => {
     setError('')
-    try {
-      const { key, body } = attempt.current
-      const invoice = await post<Invoice>('/api/invoices', body, { 'Idempotency-Key': key })
-      attempt.current = null
-      void navigate(`/fatura/${invoice.id}`, { state: 'issued', replace: true })
-    } catch (e) {
-      const refused = e instanceof ApiError && e.status >= 400 && e.status < 500
-        && !e.message.includes('still being processed')
-      if (!refused) {
-        setPhase('unknown')
-        return
-      }
-      // The API said no, so nothing was issued and the next try is a new request.
-      attempt.current = null
-      setPhase('editing')
-      stock.reload()
-      setError(e.message.startsWith('Insufficient stock') ? 'Stok yetmedi, fatura kesilmedi. Stok adetleri yenilendi.'
-        : e.status === 409 ? 'Fatura kesilmedi. Müşteri ya da ürünlerden biri artık pasif olabilir.'
-        : describe(e))
-    } finally {
-      sending.current = false
-    }
+    void issue({
+      customerId: Number(customerId),
+      lines: rows.map(({ line, amount, discount }) => ({
+        productId: line.product.id, quantity: amount!, discountPercent: discount!,
+      })),
+    })
   }
 
   const found = search.trim()
@@ -236,7 +195,7 @@ function Form() {
                   <p className="info">
                     Yanıt gelmedi, fatura kesilmiş olabilir. Tekrar dene; aynı istek yollanır, ikinci fatura oluşmaz.
                   </p>
-                  <button className="primary" onClick={submit}>Tekrar dene</button>
+                  <button className="primary" onClick={retry}>Tekrar dene</button>
                 </>
               ) : (
                 <button className="primary" disabled={!ready || locked} onClick={submit}>
