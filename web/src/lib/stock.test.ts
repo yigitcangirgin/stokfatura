@@ -10,9 +10,12 @@ test('a bar ends on the line exactly at the critical level', () => {
   expect(barHeight(39, 40)).toBeLessThan(LINE)
   expect(barHeight(41, 40)).toBeGreaterThan(LINE)
   expect(barHeight(0, 40)).toBe(0)
+  expect(barHeight(20, 40)).toBeCloseTo(LINE / 2)
 })
 
-test('very high stock is cut off at the top', () => {
+test('very high stock is cut off at the top, ordinary stock is not', () => {
+  expect(barHeight(70, 10)).toBeLessThan(barHeight(140, 10))
+  expect(barHeight(140, 10)).toBeLessThan(1)
   expect(barHeight(5000, 10)).toBe(1)
 })
 

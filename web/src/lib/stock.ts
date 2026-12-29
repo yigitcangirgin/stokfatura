@@ -1,13 +1,21 @@
 import type { StockRow } from '../api/types'
 
-/** The chart cuts bars off at this many times the critical level. */
-const MAX_RATIO = 3.7
-
 /** Height of the stock line as a share of the chart height. */
-export const LINE = 1 / MAX_RATIO
+export const LINE = 0.27
 
-/** Bar height as a share of the chart height; a bar at exactly the critical level ends on the line. */
-export const barHeight = (quantity: number, critical: number) => Math.min(quantity / critical / MAX_RATIO, 1)
+/** Bars are cut off at this many times the critical level. */
+const MAX_RATIO = 20
+
+/**
+ * Bar height as a share of the chart height; a bar at exactly the critical level ends on the line.
+ * Below the line the scale is linear. Above it the scale is logarithmic, because healthy stock is often
+ * ten times the critical level and would otherwise flatten everything near the line.
+ */
+export function barHeight(quantity: number, critical: number): number {
+  const ratio = quantity / critical
+  if (ratio <= 1) return ratio * LINE
+  return Math.min(LINE + (1 - LINE) * (Math.log(ratio) / Math.log(MAX_RATIO)), 1)
+}
 
 /** The 15 products closest to (or furthest below) their line. Without a critical level there is no line. */
 export const chartRows = (rows: StockRow[]) =>

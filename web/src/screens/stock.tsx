@@ -4,7 +4,7 @@ import { get } from '../api/client'
 import type { Paged, Product, StockMovement, StockRow } from '../api/types'
 import { LoadStatus } from '../components'
 import { date, money, quantity, unitName } from '../lib/format'
-import { barHeight, chartRows, matches } from '../lib/stock'
+import { barHeight, chartRows, LINE, matches } from '../lib/stock'
 import { useLoad } from '../lib/useLoad'
 import { usePendingOrders } from '../shell'
 
@@ -62,7 +62,8 @@ function Chart({ rows, selected, onPick }: Picking) {
   return (
     <section className="card levels" aria-label="Çizgisine en yakın ürünler">
       <p className="key">Stok çizgisi: ürünün kritik seviyesi</p>
-      <div className="plot" style={{ '--columns': rows.length }}>
+      <p className="mute">Çizginin üstünde ölçek sıkıştırılmıştır; gerçek miktar çubuğun üstünde yazar.</p>
+      <div className="plot" style={{ '--columns': rows.length, '--line-at': LINE }}>
         <div className="line" />
         {rows.map((row) => {
           const height = barHeight(row.quantity, row.criticalStockLevel) * CHART_HEIGHT

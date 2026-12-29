@@ -101,6 +101,22 @@ test('leaving with an unknown result asks first', async () => {
   await waitFor(() => expect(at()).toBe('/stok'))
 })
 
+test('a session that ends while issuing goes to sign-in', async () => {
+  const { user, at } = await openForm(() => problem(401))
+  await user.click(issue())
+  expect(await screen.findByText('Oturumun doldu, yeniden giriş yap.')).toBeInTheDocument()
+  expect(at()).toBe('/giris')
+})
+
+test('leaving after a successful invoice does not ask', async () => {
+  const { user, at } = await openForm(invoice)
+  await user.click(issue())
+  await screen.findByRole('heading', { name: 'MRP2026000000026' })
+  await user.click(screen.getByRole('link', { name: 'Stok' }))
+  await waitFor(() => expect(at()).toBe('/stok'))
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+})
+
 test('a refusal for stock refreshes the numbers and the next try is a new request', async () => {
   let left = 124
   let tries = 0

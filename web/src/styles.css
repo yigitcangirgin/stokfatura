@@ -71,8 +71,9 @@ main { max-width: 1240px; margin: 0 auto; padding: 30px 32px 60px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; margin-top: 14px; }
 dt { color: var(--mute); }
 dd { margin: 0; font-weight: 600; }
-.scroll { overflow-x: auto; }
-.movements { max-height: 330px; overflow-y: auto; }
+/* Positioned, so that hidden labels inside scroll with the table instead of widening the page. */
+.scroll { position: relative; overflow-x: auto; }
+.movements { max-height: 260px; overflow-y: auto; }
 table { width: 100%; margin-top: 12px; border-collapse: collapse; }
 th { color: var(--mute); font-size: 13.5px; font-weight: 500; text-align: left; white-space: nowrap; }
 th.right { text-align: right; }
@@ -103,11 +104,11 @@ input.number { width: 84px; padding: 6px 8px; text-align: right; }
 
 /* Stock levels. The chart area is 196px high with 24px above it for the numbers. */
 .levels { padding: 22px 24px 14px; overflow-x: auto; }
-.key { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--line-dark); font-size: 14px; font-weight: 700; }
+.key { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; color: var(--line-dark); font-size: 14px; font-weight: 700; }
 .key::before { content: ''; width: 34px; border-top: 2px solid var(--line); }
-.plot { position: relative; display: grid; grid-template-columns: repeat(var(--columns), minmax(66px, 110px)); gap: 8px; width: max-content; min-width: 100%; }
+.plot { position: relative; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 110px)); gap: 8px; min-width: calc(var(--columns) * 66px); margin-top: 8px; }
 .line { position: absolute; right: 0; left: 0; border-top: 2px solid var(--line); pointer-events: none; }
-.plot > .line { top: calc(24px + 196px * (1 - 1 / 3.7)); z-index: 1; }
+.plot > .line { top: calc(24px + 196px * (1 - var(--line-at))); z-index: 1; }
 .column { display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 6px; background: none; text-align: center; }
 .column-area { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 220px; }
 .column-bar { position: relative; display: block; width: 70%; border-radius: 3px 3px 0 0; background: var(--soft); }
@@ -117,7 +118,7 @@ input.number { width: 84px; padding: 6px 8px; text-align: right; }
 .column.low b:not(.inside) { color: var(--line-dark); }
 .column[aria-pressed='true'] .column-bar { background: var(--fill); }
 .column.low[aria-pressed='true'] .column-bar { background: var(--line-dark); }
-.column small { display: -webkit-box; overflow: hidden; width: 100%; padding-top: 7px; color: var(--mute); font-size: 12px; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.column small { display: -webkit-box; overflow: hidden; width: 100%; padding-top: 7px; color: var(--mute); font-size: 12px; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .column[aria-pressed='true'] small { color: var(--ink); font-weight: 700; }
 
 /* Approval */
