@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Xml.Linq;
-using StokFatura.Api.Features.Parties;
 using StokFatura.Api.Features.Products;
 using StokFatura.Domain.Invoicing;
 
@@ -12,7 +11,7 @@ public static class UblWriter
     private static readonly XNamespace Cac = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
     private static readonly XNamespace Cbc = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
 
-    public static XDocument Write(Invoice invoice, Customer customer, CompanyOptions company)
+    public static XDocument Write(Invoice invoice, CompanyOptions company)
     {
         var totals = VatCalculator.Totals(invoice.Lines.Select(l => (l.VatRate, new LineAmounts(l.NetAmount, l.VatAmount))));
         return new XDocument(
@@ -31,7 +30,7 @@ public static class UblWriter
                 new XElement(Cbc + "DocumentCurrencyCode", "TRY"),
                 new XElement(Cbc + "LineCountNumeric", invoice.Lines.Count),
                 new XElement(Cac + "AccountingSupplierParty", Party(company.Title, company.TaxNumber, company.Address)),
-                new XElement(Cac + "AccountingCustomerParty", Party(customer.Title, customer.TaxNumber, customer.Address)),
+                new XElement(Cac + "AccountingCustomerParty", Party(invoice.CustomerTitle, invoice.CustomerTaxNumber, invoice.CustomerAddress)),
                 new XElement(Cac + "TaxTotal",
                     Amount("TaxAmount", totals.Vat),
                     totals.ByRate.Select(r => TaxSubtotal(r.Base, r.Vat, r.Rate))),

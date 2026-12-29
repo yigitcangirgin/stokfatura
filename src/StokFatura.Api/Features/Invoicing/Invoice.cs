@@ -13,6 +13,10 @@ public class Invoice
     public int Id { get; set; }
     public string Number { get; set; } = "";
     public int CustomerId { get; set; }
+    /// <summary>The customer as it was when the invoice was issued. Later changes to the customer do not reach it.</summary>
+    public string CustomerTitle { get; set; } = "";
+    public string CustomerTaxNumber { get; set; } = "";
+    public string CustomerAddress { get; set; } = "";
     public DateTimeOffset IssuedAt { get; set; }
     public InvoiceStatus Status { get; set; }
     public DateTimeOffset? CancelledAt { get; set; }

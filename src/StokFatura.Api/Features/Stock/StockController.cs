@@ -19,12 +19,13 @@ public class StockController(AppDbContext db, StockService stock) : ControllerBa
         var balances = db.StockBalances.AsNoTracking();
         if (criticalOnly)
         {
-            balances = balances.Where(b => b.Quantity < b.Product.CriticalStockLevel);
+            balances = balances.Where(b => b.Product.IsActive && b.Quantity < b.Product.CriticalStockLevel);
         }
         return await balances
             .OrderBy(b => b.Product.Sku)
             .Select(b => new StockRowDto(b.ProductId, b.Product.Sku, b.Product.Name, b.Quantity,
-                b.Product.CriticalStockLevel, b.Quantity < b.Product.CriticalStockLevel))
+                b.Product.CriticalStockLevel, b.Product.IsActive && b.Quantity < b.Product.CriticalStockLevel,
+                b.Product.IsActive))
             .ToListAsync();
     }
 

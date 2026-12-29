@@ -24,7 +24,8 @@ public class AppDbContext(
             typeof(Invoice), typeof(User)
         ];
 
-    private static readonly HashSet<string> HiddenProperties = [nameof(User.PasswordHash), nameof(PurchaseOrder.RowVersion)];
+    private static readonly HashSet<string> HiddenProperties =
+        [nameof(User.PasswordHash), nameof(User.SessionVersion), nameof(PurchaseOrder.RowVersion)];
 
     private static readonly JsonSerializerOptions AuditJson = new() { Converters = { new JsonStringEnumConverter() } };
 
@@ -42,6 +43,26 @@ public class AppDbContext(
 
     public void AddAudit(string entityType, object entityId, string action, Dictionary<string, object?> changes) =>
         AuditEntries.Add(NewAudit(entityType, entityId.ToString()!, action, changes));
+
+    /// <summary>
+    /// Makes the next save fail with 409 when the row is no longer the one the client saw. A client that sends no
+    /// version is only protected against changes during its own request.
+    /// </summary>
+    public void ExpectVersion(object entity, byte[]? version)
+    {
+        if (version is not null)
+        {
+            Entry(entity).Property(nameof(PurchaseOrder.RowVersion)).OriginalValue = version;
+        }
+    }
+
+    /// <summary>Ends the open sessions of the user. The audit log says that the password changed, not to what.</summary>
+    public void SetPassword(User user, string hash)
+    {
+        user.PasswordHash = hash;
+        user.SessionVersion++;
+        AddAudit(nameof(User), user.Id, "Updated", new() { ["Password"] = "changed" });
+    }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
@@ -65,6 +86,14 @@ public class AppDbContext(
             var result = await base.SaveChangesAsync(cancellationToken);
             foreach (var (entry, action, changes) in tracked)
             {
+                if (action == nameof(EntityState.Added))
+                {
+                    // Before the save, generated keys and the references to them were only placeholders.
+                    foreach (var key in entry.Properties.Where(p => p.Metadata.IsKey() || p.Metadata.IsForeignKey()))
+                    {
+                        changes[key.Metadata.Name] = new { old = (object?)null, @new = key.CurrentValue };
+                    }
+                }
                 var id = string.Join(",", entry.Metadata.FindPrimaryKey()!.Properties.Select(p => entry.Property(p.Name).CurrentValue));
                 AuditEntries.Add(NewAudit(entry.Metadata.ClrType.Name, id, action switch
                 {
@@ -135,6 +164,8 @@ public class AppDbContext(
             e.Property(u => u.Email).HasMaxLength(200);
             e.HasIndex(u => u.Email).IsUnique();
             e.Property(u => u.FullName).HasMaxLength(100);
+            // Two changes at once must not both write the same next version.
+            e.Property(u => u.SessionVersion).IsConcurrencyToken();
             e.HasMany(u => u.Roles).WithOne().HasForeignKey(r => r.UserId);
         });
         b.Entity<UserRole>(e =>
@@ -150,6 +181,7 @@ public class AppDbContext(
             e.Property(p => p.Unit).HasConversion<string>().HasMaxLength(10);
             e.Property(p => p.SalesPrice).HasPrecision(18, 2);
             e.Property(p => p.CriticalStockLevel).HasPrecision(18, 3);
+            e.Property(p => p.RowVersion).IsRowVersion();
             e.ToTable(t => t.HasCheckConstraint("CK_Products_VatRate", "[VatRate] IN (1, 10, 20)"));
         });
         b.Entity<StockBalance>(e =>
@@ -194,6 +226,9 @@ public class AppDbContext(
             e.Property(x => x.NetTotal).HasPrecision(18, 2);
             e.Property(x => x.VatTotal).HasPrecision(18, 2);
             e.Property(x => x.GrandTotal).HasPrecision(18, 2);
+            e.Property(x => x.CustomerTitle).HasMaxLength(200);
+            e.Property(x => x.CustomerTaxNumber).HasMaxLength(11);
+            e.Property(x => x.CustomerAddress).HasMaxLength(500);
             e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.InvoiceId);
@@ -238,6 +273,7 @@ public class AppDbContext(
     {
         b.Entity<T>(e =>
         {
+            e.Property(x => x.RowVersion).IsRowVersion();
             e.Property(p => p.Title).HasMaxLength(200);
             e.Property(p => p.TaxNumber).HasMaxLength(11);
             e.HasIndex(p => p.TaxNumber).IsUnique();

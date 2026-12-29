@@ -69,7 +69,8 @@ public class DemoSeeder(
             (Role.Purchasing, "satinalma@ornek-toptan.example", "Ayşe Yıldız"),
             (Role.Approver, "onay@ornek-toptan.example", "Hakan Öztürk"),
             (Role.Warehouse, "depo@ornek-toptan.example", "Emre Çelik"),
-            (Role.Sales, "satis@ornek-toptan.example", "Selin Aydın")
+            (Role.Sales, "satis@ornek-toptan.example", "Selin Aydın"),
+            (Role.Admin, "yonetici@ornek-toptan.example", "Deniz Arslan")
         };
         foreach (var (role, email, name) in accounts)
         {
@@ -109,7 +110,12 @@ public class DemoSeeder(
 
         static Product New(string sku, string name, Unit unit, int vat, decimal price, decimal critical) => new()
         {
-            Sku = sku, Name = name, Unit = unit, VatRate = vat, SalesPrice = price, CriticalStockLevel = critical
+            Sku = sku,
+            Name = name,
+            Unit = unit,
+            VatRate = vat,
+            SalesPrice = price,
+            CriticalStockLevel = critical
         };
     }
 
@@ -179,7 +185,7 @@ public class DemoSeeder(
                     business ? 5 + random.Next(40) : 1 + random.Next(4),
                     DiscountPercent: business && random.Next(3) == 0 ? 5m : 0m))
                 .ToArray();
-            var invoice = await invoices.CreateAsync(new CreateInvoiceRequest(customer.Id, lines), users[Role.Sales]);
+            var invoice = await invoices.CreateAsync(new CreateInvoiceRequest(customer.Id, lines), users[Role.Sales], maxDiscountPercent: 5m);
 
             if (n is 6 or 17)
             {

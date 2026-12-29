@@ -27,4 +27,39 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - run: dotnet format --verify-no-changes
       - run: dotnet test --configuration Release
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: docker compose up -d --build
+      - run: curl --fail --silent --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:8080/health
+      - run: npm ci
+        working-directory: web
+      - run: npm run e2e
+        working-directory: web
+      - run: docker compose logs app
+        if: failure()

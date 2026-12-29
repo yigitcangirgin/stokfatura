@@ -7,6 +7,9 @@ public class User
     public string FullName { get; set; } = "";
     public string PasswordHash { get; set; } = "";
     public bool IsActive { get; set; } = true;
+
+    /// <summary>Tokens carry it, so raising it ends every open session of this user.</summary>
+    public int SessionVersion { get; set; }
     public List<UserRole> Roles { get; set; } = [];
 }
 

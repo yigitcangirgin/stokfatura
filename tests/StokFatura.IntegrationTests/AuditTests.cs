@@ -24,7 +24,12 @@ public class AuditTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         (await admin.PutAsJsonAsync($"/api/products/{product.Id}", new
         {
-            product.Sku, product.Name, unit = "Piece", product.VatRate, salesPrice = 150m, product.CriticalStockLevel
+            product.Sku,
+            product.Name,
+            unit = "Piece",
+            product.VatRate,
+            salesPrice = 150m,
+            product.CriticalStockLevel
         })).EnsureSuccessStatusCode();
 
         var entries = await ReadAsync(admin, "Product", product.Id);
@@ -50,12 +55,33 @@ public class AuditTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Created_order_line_names_its_order()
+    {
+        var admin = await factory.AdminClientAsync();
+        var product = await TestData.CreateProductAsync(admin);
+        var supplier = await TestData.CreateSupplierAsync(admin);
+        var res = await admin.PostAsJsonAsync("/api/purchase-orders",
+            new { supplierId = supplier.Id, lines = new[] { new { productId = product.Id, quantity = 1m, unitCost = 10m } } });
+        res.EnsureSuccessStatusCode();
+        var orderId = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt32();
+
+        var page = await admin.GetFromJsonAsync<PagedResult<AuditEntryDto>>("/api/audit?entityType=PurchaseOrderLine", ApiFactory.Json);
+
+        var changes = JsonDocument.Parse(page!.Items.First().Changes).RootElement;
+        Assert.Equal(orderId, changes.GetProperty("PurchaseOrderId").GetProperty("new").GetInt32());
+        Assert.Equal(page.Items.First().EntityId, changes.GetProperty("Id").GetProperty("new").GetInt32().ToString());
+    }
+
+    [Fact]
     public async Task Password_hash_is_never_logged()
     {
         var admin = await factory.AdminClientAsync();
         var res = await admin.PostAsJsonAsync("/api/users", new
         {
-            email = $"audit-{Guid.NewGuid():N}@example.com", fullName = "Denetim Test", password = "Audit-Passw0rd!", roles = new[] { "Sales" }
+            email = $"audit-{Guid.NewGuid():N}@example.com",
+            fullName = "Denetim Test",
+            password = "Audit-Passw0rd!",
+            roles = new[] { "Sales" }
         });
         var user = await res.Content.ReadFromJsonAsync<UserDto>(ApiFactory.Json);
 

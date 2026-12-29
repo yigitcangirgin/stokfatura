@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
+using StokFatura.Api.Common;
 using StokFatura.Api.Features.Invoicing;
 using StokFatura.Api.Features.Users;
 
@@ -49,6 +50,20 @@ public class InvoicesTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Invoices_carry_the_customer_title()
+    {
+        var (sales, customerId, productId) = await SetupAsync();
+
+        var issued = await IssueAsync(sales, customerId, productId, 1m);
+        var single = await sales.GetFromJsonAsync<InvoiceDto>($"/api/invoices/{issued.Id}", ApiFactory.Json);
+        var page = await sales.GetFromJsonAsync<PagedResult<InvoiceDto>>($"/api/invoices?search={issued.Number}", ApiFactory.Json);
+
+        Assert.Equal("Manisa Ofis A.Ş.", issued.CustomerTitle);
+        Assert.Equal("Manisa Ofis A.Ş.", single!.CustomerTitle);
+        Assert.Equal("Manisa Ofis A.Ş.", Assert.Single(page!.Items).CustomerTitle);
+    }
+
+    [Fact]
     public async Task Number_format_and_sequence()
     {
         var (sales, customerId, productId) = await SetupAsync();
@@ -71,7 +86,9 @@ public class InvoicesTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var after = await IssueAsync(sales, customerId, productId, 1m);
 
         Assert.Equal(HttpStatusCode.Conflict, failed.StatusCode);
-        Assert.Contains("requested 50, available 4", await failed.Content.ReadAsStringAsync());
+        var problem = await failed.Content.ReadAsStringAsync();
+        Assert.Contains("requested 50, available 4", problem);
+        Assert.Contains("\"code\":\"insufficient_stock\"", problem);
         Assert.Equal(Sequence(before.Number) + 1, Sequence(after.Number));
         Assert.Equal(3m, await TestData.BalanceAsync(sales, productId));
     }
@@ -108,14 +125,55 @@ public class InvoicesTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Fact]
     public async Task Unit_price_override_and_discount()
     {
-        var (sales, customerId, productId) = await SetupAsync(price: 100m);
+        var (_, customerId, productId) = await SetupAsync(price: 100m);
+        var admin = await factory.AdminClientAsync();
 
-        var invoice = await IssueAsync(sales, customerId, productId, 2m, unitPrice: 80m, discountPercent: 25m);
+        var invoice = await IssueAsync(admin, customerId, productId, 2m, unitPrice: 80m, discountPercent: 25m);
 
         var line = invoice.Lines.Single();
         Assert.Equal(80m, line.UnitPrice);
         Assert.Equal(120m, line.NetAmount);
         Assert.Equal(24m, line.VatAmount);
+    }
+
+    [Theory]
+    [InlineData(null, 20, true)]
+    [InlineData(null, 20.01, false)]
+    [InlineData(80.0, 0, true)]
+    [InlineData(79.99, 0, false)]
+    [InlineData(90.0, 15, false)]
+    [InlineData(200.0, 60, true)]
+    public async Task Sales_may_go_at_most_20_percent_below_the_list_price(double? unitPrice, double discountPercent, bool allowed)
+    {
+        var (sales, customerId, productId) = await SetupAsync(price: 100m);
+        var body = new { customerId, lines = new[] { new { productId, quantity = 1m, unitPrice = (decimal?)unitPrice, discountPercent = (decimal)discountPercent } } };
+
+        var res = await sales.PostAsJsonAsync("/api/invoices", body);
+
+        Assert.Equal(allowed ? HttpStatusCode.Created : HttpStatusCode.Conflict, res.StatusCode);
+        if (!allowed)
+        {
+            var problem = await res.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.Equal("discount_limit", problem.GetProperty("code").GetString());
+            var admin = await factory.AdminClientAsync();
+            Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("/api/invoices", body)).StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData(Role.Sales, 20)]
+    [InlineData(Role.Admin, 100)]
+    [InlineData(Role.Warehouse, null)]
+    public async Task The_discount_limit_depends_on_the_role(Role role, int? percent)
+    {
+        var client = await factory.ClientAsAsync(role);
+        var res = await client.GetAsync("/api/invoices/discount-limit");
+
+        Assert.Equal(percent is null ? HttpStatusCode.Forbidden : HttpStatusCode.OK, res.StatusCode);
+        if (percent is not null)
+        {
+            Assert.Equal((decimal)percent, (await res.Content.ReadFromJsonAsync<DiscountLimitDto>())!.Percent);
+        }
     }
 
     [Fact]

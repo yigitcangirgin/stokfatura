@@ -17,7 +17,8 @@ public class PageQuery
     public async Task<PagedResult<TOut>> ToPageAsync<TIn, TOut>(IQueryable<TIn> query, Func<TIn, TOut> map)
     {
         var total = await query.CountAsync();
-        var items = await query.Skip((Page - 1) * PageSize).Take(PageSize).ToListAsync();
+        var skip = (Page - 1L) * PageSize;
+        var items = skip < total ? await query.Skip((int)skip).Take(PageSize).ToListAsync() : [];
         return new PagedResult<TOut>(items.Select(map).ToList(), Page, PageSize, total);
     }
 }

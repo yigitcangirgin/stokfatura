@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -42,6 +43,41 @@ public class ReportsController(AppDbContext db) : ControllerBase
         return new SalesReport(count, net, vat, net + vat, byRate);
     }
 
+    /// <summary>Net sales without cancelled invoices: days in order, products and customers by amount.</summary>
+    [HttpGet("sales-by")]
+    public async Task<ActionResult<List<SalesGroupRow>>> SalesBy(
+        [BindRequired] SalesGroup group, [BindRequired] DateOnly from, [BindRequired] DateOnly to)
+    {
+        if (!TryGetRange(from, to, out var start, out var end))
+        {
+            return ValidationProblem(ModelState);
+        }
+        var invoices = db.Invoices.AsNoTracking()
+            .Where(i => i.Status == InvoiceStatus.Issued && i.IssuedAt >= start && i.IssuedAt < end);
+        switch (group)
+        {
+            case SalesGroup.Day:
+                // IssuedAt is stored with the Turkish offset, so its date is the date on the invoice.
+                var days = await invoices.GroupBy(i => i.IssuedAt.Date)
+                    .Select(g => new { Day = g.Key, Count = g.Count(), Net = g.Sum(i => i.NetTotal) })
+                    .OrderBy(d => d.Day).ToListAsync();
+                return days.Select(d => (Date: d.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), d.Count, d.Net))
+                    .Select(d => new SalesGroupRow(d.Date, d.Date, d.Count, d.Net)).ToList();
+            case SalesGroup.Customer:
+                var customers = await invoices.GroupBy(i => i.CustomerId)
+                    .Select(g => new { Id = g.Key, Count = g.Count(), Net = g.Sum(i => i.NetTotal) })
+                    .Join(db.Customers, s => s.Id, c => c.Id, (s, c) => new { s.Id, Name = c.Title, s.Count, s.Net })
+                    .OrderByDescending(r => r.Net).ToListAsync();
+                return customers.Select(r => new SalesGroupRow($"{r.Id}", r.Name, r.Count, r.Net)).ToList();
+            default:
+                var products = await invoices.SelectMany(i => i.Lines).GroupBy(l => l.ProductId)
+                    .Select(g => new { Id = g.Key, Count = g.Select(l => l.InvoiceId).Distinct().Count(), Net = g.Sum(l => l.NetAmount) })
+                    .Join(db.Products, s => s.Id, p => p.Id, (s, p) => new { s.Id, p.Name, s.Count, s.Net })
+                    .OrderByDescending(r => r.Net).ToListAsync();
+                return products.Select(r => new SalesGroupRow($"{r.Id}", r.Name, r.Count, r.Net)).ToList();
+        }
+    }
+
     [HttpGet("purchases-by-supplier")]
     public async Task<ActionResult<List<SupplierPurchaseRow>>> PurchasesBySupplier(
         [BindRequired] DateOnly from, [BindRequired] DateOnly to)
@@ -65,8 +101,9 @@ public class ReportsController(AppDbContext db) : ControllerBase
 
     private bool TryGetRange(DateOnly from, DateOnly to, out DateTimeOffset start, out DateTimeOffset end)
     {
-        start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), InvoiceService.TurkeyOffset);
-        end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), InvoiceService.TurkeyOffset);
+        // The first and last day of the calendar have no neighbour to shift the time zone into.
+        start = from == DateOnly.MinValue ? DateTimeOffset.MinValue : StartOf(from);
+        end = to == DateOnly.MaxValue ? DateTimeOffset.MaxValue : StartOf(to.AddDays(1));
         if (to < from)
         {
             ModelState.AddModelError(nameof(to), "'to' must be on or after 'from'.");
@@ -74,4 +111,6 @@ public class ReportsController(AppDbContext db) : ControllerBase
         }
         return true;
     }
+
+    private static DateTimeOffset StartOf(DateOnly day) => new(day.ToDateTime(TimeOnly.MinValue), InvoiceService.TurkeyOffset);
 }
